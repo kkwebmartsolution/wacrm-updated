@@ -33,6 +33,8 @@
 import type { MessageTemplate, TemplateButton } from '@/types';
 import { extractVariableIndices } from './template-validators';
 
+export class TemplateParameterError extends Error {}
+
 export interface SendTimeParams {
   /** Values for body {{1}}, {{2}}, … indexed by variable position. */
   body?: string[];
@@ -84,7 +86,7 @@ function buildHeaderComponent(
     if (varCount === 0) return null;
     const value = params.headerText;
     if (!value || !value.trim()) {
-      throw new Error(
+      throw new TemplateParameterError(
         'Header text variable {{1}} requires a value — pass headerText.',
       );
     }
@@ -106,7 +108,7 @@ function buildHeaderComponent(
   const link = params.headerMediaUrl ?? template.header_media_url;
   const id = params.headerMediaId;
   if (!link && !id) {
-    throw new Error(
+    throw new TemplateParameterError(
       `${headerType} header requires a media link or id at send time — set header_media_url on the template or pass headerMediaUrl/headerMediaId.`,
     );
   }
@@ -131,7 +133,7 @@ function buildBodyComponent(
   const body = params.body ?? [];
   if (varCount === 0 && body.length === 0) return null;
   if (body.length < varCount) {
-    throw new Error(
+    throw new TemplateParameterError(
       `Body has ${varCount} variable(s) but only ${body.length} value(s) were supplied.`,
     );
   }
@@ -174,7 +176,7 @@ function buildButtonComponent(
       // Each URL button is its own component with sub_type=url and
       // the button's index in the template's buttons array.
       if (!override || !override.trim()) {
-        throw new Error(
+        throw new TemplateParameterError(
           `URL button #${index + 1} uses {{1}} — requires a buttonParams[${index}] value.`,
         );
       }
@@ -227,7 +229,15 @@ export function buildSendComponents(
   if (body) out.push(body);
   if (template.buttons?.length) {
     template.buttons.forEach((btn, i) => {
-      const override = params.buttonParams?.[i];
+      // Meta sync represents authentication COPY_CODE/ONE_TAP buttons as
+      // URL buttons. Their send-time text is the same OTP as body {{1}},
+      // not a marketing coupon_code and never the template's sample value.
+      const isAuthenticationOtp =
+        template.category.toUpperCase() === 'AUTHENTICATION' &&
+        btn.type === 'URL' &&
+        btn.url.startsWith('https://www.whatsapp.com/otp/code/');
+      const override = params.buttonParams?.[i] ??
+        (isAuthenticationOtp ? params.body?.[0] : undefined);
       const component = buildButtonComponent(btn, i, override);
       if (component) out.push(component);
     });

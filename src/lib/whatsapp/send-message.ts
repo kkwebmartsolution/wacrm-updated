@@ -22,6 +22,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
+  MetaApiError,
   sendTextMessage,
   sendTemplateMessage,
   sendMediaMessage,
@@ -35,6 +36,7 @@ import {
   phoneVariants,
   isRecipientNotAllowedError,
 } from '@/lib/whatsapp/phone-utils';
+import { TemplateParameterError } from '@/lib/whatsapp/template-send-builder';
 import type { MessageTemplate } from '@/types';
 import { isMessageTemplate } from '@/lib/whatsapp/template-row-guard';
 
@@ -53,7 +55,7 @@ export const VALID_MESSAGE_TYPES = [
 export class SendMessageError extends Error {
   readonly code: string;
   readonly status: number;
-  constructor(code: string, message: string, status: number) {
+  constructor(code: string, message: string, status: number, readonly details?: Record<string, string | number>) {
     super(message);
     this.name = 'SendMessageError';
     this.code = code;
@@ -299,7 +301,7 @@ export async function sendMessageToConversation(
       );
     }
     templateRow = data ?? null;
-    if (!templateRow) {
+    if (!templateRow && !templateLanguage) {
       const { data: fallbackData } = await db
         .from('message_templates')
         .select('*')
@@ -320,7 +322,7 @@ export async function sendMessageToConversation(
         accessToken,
         to: phone,
         templateName: templateName!,
-        language: templateLanguage || 'en_US',
+        language: templateLanguage || templateRow?.language || 'en_US',
         template: templateRow ?? undefined,
         messageParams: templateMessageParams ?? undefined,
         params: templateParams || [],
@@ -380,10 +382,14 @@ export async function sendMessageToConversation(
 
     if (lastError) throw lastError;
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'Unknown Meta API error';
-    console.error('[send-message] Meta send failed for all variants:', message);
-    throw new SendMessageError('meta_error', `Meta API error: ${message}`, 502);
+    if (err instanceof TemplateParameterError) {
+      throw new SendMessageError('bad_request', err.message, 400);
+    }
+    const message = err instanceof MetaApiError ? err.message : 'Could not complete the request to Meta';
+    const details = err instanceof MetaApiError ? err.details : { reason: 'upstream_unavailable' };
+    // No credentials, request body, recipient, or raw network exception in logs.
+    console.error('[send-message] Meta request failed:', { code: details.code, status: details.status });
+    throw new SendMessageError('meta_api_error', message, 502, details);
   }
 
   if (workingPhone !== sanitizedPhone) {
