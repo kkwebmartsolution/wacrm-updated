@@ -28,6 +28,7 @@ import {
   Zap,
 } from "lucide-react";
 import { KkWabaLogo } from "@/components/brand/kk-waba-logo";
+import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
 import type { AccountRole } from "@/lib/auth/roles";
 
 // Per-role chip metadata used in the sidebar's account strip + the
@@ -120,6 +121,16 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
   const totalUnread = useTotalUnread();
   const unreadNotifications = useUnreadNotifications();
+  const {
+    width: sidebarWidth,
+    setWidth: setSidebarWidth,
+    resetWidth: resetSidebarWidth,
+  } = useResizableWidth({
+    storageKey: "kk-waba:sidebar:width",
+    defaultWidth: 240,
+    minWidth: 180,
+    maxWidth: 320,
+  });
   // Only surface the account-name strip when it actually carries
   // information. A solo user's personal account is named after them
   // (the 017 signup trigger seeds it from `full_name`), so showing it
@@ -175,13 +186,16 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
       />
 
       <aside
+        style={
+          { "--app-sidebar-w": `${sidebarWidth}px` } as React.CSSProperties
+        }
         className={cn(
           // Mobile: fixed drawer that slides in from the left.
           "fixed inset-y-0 left-0 z-40 flex h-full w-64 flex-col border-r border-border bg-card",
           "transition-transform duration-200 ease-out will-change-transform",
           open ? "translate-x-0" : "-translate-x-full",
           // Desktop: static, always visible — reset all the mobile framing.
-          "lg:static lg:z-0 lg:w-60 lg:translate-x-0 lg:transition-none",
+          "lg:static lg:z-0 lg:w-[var(--app-sidebar-w)] lg:shrink-0 lg:translate-x-0 lg:transition-none",
         )}
         aria-label="Primary"
       >
@@ -392,6 +406,15 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           </DropdownMenu>
         </div>
       </aside>
+      <ResizeHandle
+        direction="grow-right"
+        width={sidebarWidth}
+        minWidth={180}
+        maxWidth={320}
+        onResize={setSidebarWidth}
+        onReset={resetSidebarWidth}
+        label="Resize navigation sidebar"
+      />
     </>
   );
 }

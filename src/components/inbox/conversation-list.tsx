@@ -220,7 +220,7 @@ export function ConversationList({
     // w-full on mobile so the list occupies the whole viewport when it's
     // the single pane showing; fixed 320px on desktop where it shares the
     // row with the thread + contact sidebar.
-    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden border-r border-border bg-card lg:w-80">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden border-r border-border bg-card">
       {/* Search + Filter */}
       <div className="space-y-2 border-b border-border p-3">
         <div className="relative">

@@ -12,6 +12,7 @@ import { useRealtime } from "@/hooks/use-realtime";
 import { ConversationList } from "@/components/inbox/conversation-list";
 import { MessageThread } from "@/components/inbox/message-thread";
 import { ContactSidebar } from "@/components/inbox/contact-sidebar";
+import { ResizeHandle, useResizableWidth } from "@/components/ui/resize-handle";
 import { WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +56,26 @@ export default function InboxPage() {
    * below reconciles to the stored value right after mount instead.
    */
   const [contactPanelOpen, setContactPanelOpen] = useState(true);
+  const {
+    width: convListWidth,
+    setWidth: setConvListWidth,
+    resetWidth: resetConvListWidth,
+  } = useResizableWidth({
+    storageKey: "kk-waba:inbox:conv-list-width",
+    defaultWidth: 320,
+    minWidth: 220,
+    maxWidth: 460,
+  });
+  const {
+    width: contactPanelWidth,
+    setWidth: setContactPanelWidth,
+    resetWidth: resetContactPanelWidth,
+  } = useResizableWidth({
+    storageKey: "kk-waba:inbox:contact-panel-width",
+    defaultWidth: 280,
+    minWidth: 220,
+    maxWidth: 420,
+  });
   useEffect(() => {
     try {
       const stored = localStorage.getItem(CONTACT_PANEL_STORAGE_KEY);
@@ -665,8 +686,11 @@ export default function InboxPage() {
             Hidden on mobile when a conversation is selected so the
             thread can occupy the full width. Always visible on lg+. */}
         <div
+          style={
+            { "--conv-list-w": `${convListWidth}px` } as React.CSSProperties
+          }
           className={cn(
-            "flex h-full min-h-0 flex-1 lg:flex-none",
+            "flex h-full min-h-0 flex-1 lg:w-[var(--conv-list-w)] lg:flex-none",
             hasActiveConv ? "hidden lg:flex" : "flex",
           )}
         >
@@ -678,6 +702,16 @@ export default function InboxPage() {
             resyncToken={resyncToken}
           />
         </div>
+
+        <ResizeHandle
+          direction="grow-right"
+          width={convListWidth}
+          minWidth={220}
+          maxWidth={460}
+          onResize={setConvListWidth}
+          onReset={resetConvListWidth}
+          label="Resize conversation list"
+        />
 
         {/* Center panel: Message thread.
             Hidden on mobile when no conversation is selected so the
@@ -719,15 +753,33 @@ export default function InboxPage() {
             On mobile it's always hidden (the `lg:flex` below), so the
             toggle — which is itself desktop-only — never affects it. */}
         {contactPanelOpen && (
-          <div className="hidden h-full min-h-0 shrink-0 lg:flex">
-            <ContactSidebar
-              contact={activeContact}
-              conversation={activeConversation}
-              onToggleAi={handleToggleAi}
-              onContactTagsChange={handleContactTagsChange}
-              onConversationSummaryChange={handleConversationSummaryChange}
+          <>
+            <ResizeHandle
+              direction="grow-left"
+              width={contactPanelWidth}
+              minWidth={220}
+              maxWidth={420}
+              onResize={setContactPanelWidth}
+              onReset={resetContactPanelWidth}
+              label="Resize contact details panel"
             />
-          </div>
+            <div
+              style={
+                {
+                  "--contact-panel-w": `${contactPanelWidth}px`,
+                } as React.CSSProperties
+              }
+              className="hidden h-full min-h-0 w-[var(--contact-panel-w)] shrink-0 lg:flex"
+            >
+              <ContactSidebar
+                contact={activeContact}
+                conversation={activeConversation}
+                onToggleAi={handleToggleAi}
+                onContactTagsChange={handleContactTagsChange}
+                onConversationSummaryChange={handleConversationSummaryChange}
+              />
+            </div>
+          </>
         )}
       </div>
     </div>
