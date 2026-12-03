@@ -24,19 +24,39 @@ export interface MetaPhoneInfo {
   status?: string
 }
 
-interface MetaErrorResponse {
-  error?: { message?: string; code?: number; type?: string }
+export class MetaApiError extends Error {
+  constructor(message: string, readonly details: Record<string, string | number>) {
+    super(message);
+    this.name = 'MetaApiError';
+  }
+}
+
+function safeMetaText(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  return value.replace(/Bearer\s+\S+|EAA[A-Za-z0-9]+|(?:access_token|api_key)=[^\s&]+/gi, '[REDACTED]')
+    .replace(/[A-Za-z0-9_.-]{80,}/g, '[REDACTED]').slice(0, 1000);
 }
 
 async function throwMetaError(response: Response, fallback: string): Promise<never> {
-  let message = fallback
+  let message = fallback;
+  const details: Record<string, string | number> = { status: response.status };
   try {
-    const data = (await response.json()) as MetaErrorResponse
-    if (data.error?.message) message = data.error.message
+    const data = await response.json();
+    const error = data?.error;
+    message = safeMetaText(error?.message) || fallback;
+    for (const field of ['code', 'error_subcode']) {
+      if (typeof error?.[field] === 'number') details[field] = error[field];
+    }
+    for (const field of ['type', 'fbtrace_id']) {
+      const value = safeMetaText(error?.[field]);
+      if (value) details[field] = value;
+    }
+    const hint = safeMetaText(error?.error_data?.details);
+    if (hint) details.details = hint;
   } catch {
-    // response body wasn't JSON — keep the fallback
+    // Never expose an upstream HTML/proxy body or arbitrary response fields.
   }
-  throw new Error(message)
+  throw new MetaApiError(message, details);
 }
 
 // ============================================================
@@ -468,6 +488,8 @@ export async function sendTemplateMessage(
 
   const response = await fetch(url, {
     method: 'POST',
+    // Bound upstream waits; never retry an uncertain send automatically.
+    signal: AbortSignal.timeout(20_000),
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${accessToken}`,
