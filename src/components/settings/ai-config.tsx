@@ -1,5 +1,7 @@
 'use client';
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, Sparkles, CheckCircle2, Trash2, Eye, EyeOff } from 'lucide-react';
@@ -229,9 +231,7 @@ export function AiConfig() {
 
   if (loading || profileLoading) {
     return (
-      <div className="flex items-center justify-center py-16 text-muted-foreground">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading…
-      </div>
+      <ContentSkeleton variant="form" />
     );
   }
 

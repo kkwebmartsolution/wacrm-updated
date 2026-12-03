@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
@@ -271,9 +271,7 @@ export function SettingsOverview({
                 </span>
                 <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                   {loading ? (
-                    <>
-                      <Loader2 className="size-3 animate-spin" /> Loading…
-                    </>
+                    <span role="status" aria-label="Loading summary" className="inline-block h-3 w-28 animate-pulse rounded bg-muted motion-reduce:animate-none" />
                   ) : (
                     subtitle
                   )}

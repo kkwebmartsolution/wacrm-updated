@@ -15,6 +15,8 @@
 // bug (same lesson as the invite-link flow).
 // ============================================================
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Copy, KeyRound, Loader2, Plus, Trash2 } from 'lucide-react';
@@ -126,9 +128,7 @@ export function ApiKeysSettings() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-primary size-6 animate-spin" />
-      </div>
+      <ContentSkeleton />
     );
   }
 

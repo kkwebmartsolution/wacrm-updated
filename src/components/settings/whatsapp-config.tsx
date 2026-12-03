@@ -1,5 +1,7 @@
 'use client';
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import {
@@ -523,9 +525,7 @@ export function WhatsAppConfig() {
           title="WhatsApp connection"
           description="Connect your Meta WhatsApp Business API. Credentials, webhook, and setup steps all live here."
         />
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="size-6 animate-spin text-primary" />
-        </div>
+        <ContentSkeleton variant="form" />
       </section>
     );
   }
@@ -754,9 +754,7 @@ export function WhatsAppConfig() {
               </CardHeader>
               <CardContent className="overflow-y-auto p-4 flex-1 space-y-3">
                 {loadingLogs ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 className="size-6 animate-spin text-primary" />
-                  </div>
+                  <ContentSkeleton />
                 ) : logs.length === 0 ? (
                   <p className="text-center text-muted-foreground py-8">No setup logs found.</p>
                 ) : (

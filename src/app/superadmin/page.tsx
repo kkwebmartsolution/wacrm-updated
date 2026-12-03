@@ -1,5 +1,7 @@
 'use client';
 
+import { AuthSkeleton, PageSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useCallback, useEffect, useState } from 'react';
 import {
   Shield,
@@ -371,9 +373,7 @@ export default function SuperadminPage() {
 
   if (authenticated === null) {
     return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      </div>
+      <AuthSkeleton />
     );
   }
 
@@ -435,6 +435,8 @@ export default function SuperadminPage() {
       </div>
     );
   }
+
+  if (loadingData && !portalData) return <div className="mx-auto max-w-7xl p-4 sm:p-8"><PageSkeleton variant="cards" /></div>;
 
   return (
     <div className="min-h-screen bg-background p-4 sm:p-8 space-y-6 max-w-7xl mx-auto">

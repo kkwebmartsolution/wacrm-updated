@@ -1,3 +1,4 @@
+import { retrieveChatMemories } from '@/lib/ai/learning'
 import { supabaseAdmin } from './admin-client'
 import { loadAiConfig } from './config'
 import { buildConversationContext } from './context'
@@ -7,9 +8,11 @@ import { buildSystemPrompt } from './defaults'
 import { latestUserMessage } from './query'
 import { engineSendText, engineSendCtaUrl, engineSendInteractiveList, engineSendInteractiveButtons } from '@/lib/flows/meta-send'
 import { startOfLocalDay } from '@/lib/dashboard/date-utils'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { AiConfig } from './types'
 import { trackAiTokenUsage } from './token-tracker'
 import { processBookingFlow } from '@/lib/booking/flow'
+import { generateAndSaveConversationSummary } from './summary'
 
 const BUDDIES_PRODUCTION_ACCOUNT_ID = '468be0e7-bcd6-463a-a974-d1569dbcfd36'
 const BUDDIES_PRODUCTION_EMAIL = 'buddiesproduction2017@gmail.com'
@@ -75,6 +78,29 @@ interface EligibilityArgs {
   incomingMessage: { id: string; content_text: string | null; message_id: string }
   config: AiConfig
   db: any
+}
+
+async function refreshAiSummarySafely(args: {
+  db: SupabaseClient
+  accountId: string
+  conversationId: string
+  contactId: string
+  actorUserId: string
+  config?: AiConfig | null
+}) {
+  try {
+    await generateAndSaveConversationSummary({
+      db: args.db,
+      accountId: args.accountId,
+      conversationId: args.conversationId,
+      contactId: args.contactId,
+      actorUserId: args.actorUserId,
+      config: args.config,
+      requireAiParticipation: false,
+    })
+  } catch (err) {
+    console.warn('[ai auto-reply] Failed to refresh conversation summary:', err)
+  }
 }
 
 /**
@@ -331,6 +357,13 @@ export async function dispatchInboundToAiReply(
               footerText: bookingState.interactiveList.footerText,
               sections: bookingState.interactiveList.sections,
             })
+            await refreshAiSummarySafely({
+              db,
+              accountId,
+              conversationId: conversation.id,
+              contactId: contact.id,
+              actorUserId: configOwnerUserId,
+            })
             return
           } else if (bookingState.replyText) {
             await engineSendText({
@@ -340,6 +373,13 @@ export async function dispatchInboundToAiReply(
               contactId: contact.id,
               text: bookingState.replyText,
               isAiReply: true,
+            })
+            await refreshAiSummarySafely({
+              db,
+              accountId,
+              conversationId: conversation.id,
+              contactId: contact.id,
+              actorUserId: configOwnerUserId,
             })
             return
           }
@@ -372,6 +412,13 @@ export async function dispatchInboundToAiReply(
             .from('conversations')
             .update(updatePayload)
             .eq('id', conversation.id)
+          await refreshAiSummarySafely({
+            db,
+            accountId,
+            conversationId: conversation.id,
+            contactId: contact.id,
+            actorUserId: configOwnerUserId,
+          })
           return
         }
 
@@ -386,6 +433,13 @@ export async function dispatchInboundToAiReply(
             contactId: contact.id,
             text: replyText,
             isAiReply: true,
+          })
+          await refreshAiSummarySafely({
+            db,
+            accountId,
+            conversationId: conversation.id,
+            contactId: contact.id,
+            actorUserId: configOwnerUserId,
           })
           return
         }
@@ -481,6 +535,13 @@ export async function dispatchInboundToAiReply(
               sections: bookingState.interactiveList.sections,
             })
             console.log('[booking flow] WhatsApp Interactive List successfully sent!')
+            await refreshAiSummarySafely({
+              db,
+              accountId,
+              conversationId: conversation.id,
+              contactId: contact.id,
+              actorUserId: configOwnerUserId,
+            })
             return
           } catch (listErr) {
             console.error('[booking flow] Interactive list send error, falling back to text:', listErr)
@@ -503,6 +564,13 @@ export async function dispatchInboundToAiReply(
               sections: bookingState.slotSections,
             })
             console.log('[booking flow] WhatsApp Interactive List successfully sent!')
+            await refreshAiSummarySafely({
+              db,
+              accountId,
+              conversationId: conversation.id,
+              contactId: contact.id,
+              actorUserId: configOwnerUserId,
+            })
             return
           } catch (listErr) {
             console.error('[booking flow] Interactive list send error:', listErr)
@@ -525,6 +593,13 @@ export async function dispatchInboundToAiReply(
               footerText: 'Instant Confirmation via PayU',
               isAiReply: true,
             })
+            await refreshAiSummarySafely({
+              db,
+              accountId,
+              conversationId: conversation.id,
+              contactId: contact.id,
+              actorUserId: configOwnerUserId,
+            })
             return
           } catch (ctaErr) {
             console.warn('[booking flow] Interactive CTA send error, falling back to text:', ctaErr)
@@ -539,6 +614,13 @@ export async function dispatchInboundToAiReply(
           contactId: contact.id,
           text: bookingState.replyText || 'Please select an option to continue your booking.',
           isAiReply: true,
+        })
+        await refreshAiSummarySafely({
+          db,
+          accountId,
+          conversationId: conversation.id,
+          contactId: contact.id,
+          actorUserId: configOwnerUserId,
         })
         return
       }
@@ -631,10 +713,12 @@ export async function dispatchInboundToAiReply(
       ? (config.systemPrompt ? `${BUDDIES_DEFAULT_PROMPT}\n\nAdditional Instructions:\n${config.systemPrompt}` : BUDDIES_DEFAULT_PROMPT)
       : config.systemPrompt
 
+    const learnedMemories = await retrieveChatMemories(db, accountId, latestUserMessage(messages))
     const systemPrompt = buildSystemPrompt({
       userPrompt: userPromptToUse,
       mode: 'auto_reply',
       knowledge,
+      learnedMemories,
       allowHandoff: !isBuddies,
     })
 
@@ -678,6 +762,14 @@ export async function dispatchInboundToAiReply(
         .from('conversations')
         .update({ ai_autoreply_disabled: true })
         .eq('id', conversation.id)
+      await refreshAiSummarySafely({
+        db,
+        accountId,
+        conversationId: conversation.id,
+        contactId: contact.id,
+        actorUserId: configOwnerUserId,
+        config,
+      })
       console.log('AI auto-reply skipped', {
         reason: 'handoff triggered or empty reply text generated',
         contactId: contact.id,
@@ -715,6 +807,14 @@ export async function dispatchInboundToAiReply(
       isAiReply: true,
     })
     console.log('[webhook] WhatsApp reply sent', { conversationId: conversation.id })
+    await refreshAiSummarySafely({
+      db,
+      accountId,
+      conversationId: conversation.id,
+      contactId: contact.id,
+      actorUserId: configOwnerUserId,
+      config,
+    })
   } catch (err: any) {
     console.error('AI auto-reply skipped due to error', {
       contact_id: contactId,

@@ -1,5 +1,7 @@
 'use client';
 
+import { Skeleton } from "@/components/ui/skeleton";
+
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
@@ -549,16 +551,20 @@ export default function ContactsPage() {
               <TableHead className="text-muted-foreground w-12" />
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody aria-busy={loading}>
             {loading ? (
-              <TableRow className="border-border">
-                <TableCell colSpan={8} className="text-center py-12">
-                  <div className="flex flex-col items-center gap-2">
-                    <Loader2 className="size-6 animate-spin text-primary" />
-                    <p className="text-sm text-muted-foreground">Loading contacts...</p>
-                  </div>
-                </TableCell>
-              </TableRow>
+              Array.from({ length: 8 }, (_, i) => (
+                <TableRow key={i} className="border-border" aria-label={i === 0 ? "Loading contacts" : undefined}>
+                  <TableCell><Skeleton className="size-4" /></TableCell>
+                  <TableCell><div className="flex items-center gap-3"><Skeleton className="size-8 shrink-0 rounded-full" /><Skeleton className="h-4 w-24" /></div></TableCell>
+                  <TableCell><Skeleton className="h-4 w-28" /></TableCell>
+                  <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-32" /></TableCell>
+                  <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-24" /></TableCell>
+                  <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
+                  <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-20" /></TableCell>
+                  <TableCell><Skeleton className="size-5" /></TableCell>
+                </TableRow>
+              ))
             ) : contacts.length === 0 ? (
               <TableRow className="border-border">
                 <TableCell colSpan={8} className="text-center py-12">

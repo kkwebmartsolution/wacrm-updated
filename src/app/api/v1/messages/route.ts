@@ -1,3 +1,5 @@
+import { after } from 'next/server';
+import { processLearningQueue } from '@/lib/ai/learning';
 // ============================================================
 // POST /api/v1/messages — send a WhatsApp message via the public API.
 //
@@ -39,6 +41,8 @@ import {
   validateSendMessageParams,
   SendMessageError,
 } from '@/lib/whatsapp/send-message';
+
+export const maxDuration = 120;
 
 export async function POST(request: Request) {
   try {
@@ -161,6 +165,8 @@ export async function POST(request: Request) {
             : null,
       }
     );
+
+    after(async () => { await processLearningQueue(ctx.accountId); });
 
     return ok(
       {

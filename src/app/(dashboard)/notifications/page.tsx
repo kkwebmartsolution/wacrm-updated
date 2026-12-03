@@ -1,5 +1,7 @@
 "use client";
 
+import { PageSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -155,9 +157,7 @@ export default function NotificationsPage() {
 
   if (notifications === null) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      </div>
+      <PageSkeleton variant="list" />
     );
   }
 

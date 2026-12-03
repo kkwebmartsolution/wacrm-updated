@@ -1,5 +1,7 @@
 "use client";
 
+import { AuthSkeleton } from "@/components/ui/loading-skeleton";
+
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -21,7 +23,7 @@ import { KkWabaLogo } from "@/components/brand/kk-waba-logo";
 // unless wrapped in Suspense — same pattern as /login.
 export default function SignupPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<AuthSkeleton />}>
       <SignupPageInner />
     </Suspense>
   );

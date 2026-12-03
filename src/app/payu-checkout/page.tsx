@@ -1,5 +1,7 @@
 'use client';
 
+import { AuthSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useEffect, useState, Suspense, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ShieldCheck, Loader2, CreditCard, CheckCircle2, ArrowRight } from 'lucide-react';
@@ -160,9 +162,7 @@ export default function PayUCheckoutPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
-        </div>
+        <AuthSkeleton />
       }
     >
       <PayUCheckoutInner />

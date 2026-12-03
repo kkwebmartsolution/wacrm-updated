@@ -1,5 +1,7 @@
 'use client';
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
@@ -327,10 +329,7 @@ export function ContactForm({
           <div className="space-y-2">
             <Label className="text-muted-foreground">Tags</Label>
             {loadingTags ? (
-              <div className="flex items-center gap-2 text-muted-foreground text-sm">
-                <Loader2 className="size-3 animate-spin" />
-                Loading tags...
-              </div>
+              <ContentSkeleton rows={1} />
             ) : tags.length === 0 ? (
               <p className="text-xs text-muted-foreground">
                 No tags available. Create tags in Settings.

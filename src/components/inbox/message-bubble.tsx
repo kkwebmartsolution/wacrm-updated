@@ -158,9 +158,7 @@ function MediaImage({ url, alt }: { url: string; alt: string }) {
 
   if (loading) {
     return (
-      <div className="flex h-40 w-60 items-center justify-center rounded-lg bg-muted">
-        <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+      <div role="status" aria-label="Loading media" className="h-40 w-60 max-w-full animate-pulse rounded-lg bg-muted motion-reduce:animate-none"><span className="sr-only">Loading media</span></div>
     );
   }
 

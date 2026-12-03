@@ -1,19 +1,10 @@
 "use client";
 
+import { PageSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Loader2,
-  CircleCheck,
-  CircleAlert,
-  Clock,
-  UserPlus,
-  PlayCircle,
-  PauseCircle,
-  ChevronDown,
-  ChevronRight,
-} from "lucide-react";
+import { ArrowLeft, CircleCheck, CircleAlert, Clock, UserPlus, PlayCircle, PauseCircle, ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { format, formatDistanceToNow } from "date-fns";
 
@@ -150,9 +141,7 @@ export default function FlowRunsPage() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
+      <PageSkeleton variant="table" />
     );
   }
   if (notFound || !flow) {

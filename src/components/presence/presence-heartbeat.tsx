@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { HEARTBEAT_MS, IDLE_AFTER_MS, type StoredPresence } from "@/lib/presence";
+import { createPresenceHeartbeat } from "@/lib/presence-heartbeat";
 
 /**
  * PresenceHeartbeat — headless. Mount ONCE per signed-in dashboard tab
@@ -20,7 +21,8 @@ import { HEARTBEAT_MS, IDLE_AFTER_MS, type StoredPresence } from "@/lib/presence
  * 'offline' from staleness — no unreliable unload write needed.
  */
 export function PresenceHeartbeat() {
-  const { accountId } = useAuth();
+  const { accountId, user, loading, profileLoading } = useAuth();
+  const userId = user?.id;
 
   // 0 = "never recorded"; set on mount so we don't read the clock during
   // render (impure). Until the effect runs the tab counts as active.
@@ -31,11 +33,9 @@ export function PresenceHeartbeat() {
     // window on a fresh signup — authed but profile/account row not yet
     // created — would make touch_presence raise "No account for caller"
     // and log a spurious error. The effect re-runs once accountId lands.
-    if (!accountId) return;
+    if (!accountId || !userId || loading || profileLoading) return;
 
     const supabase = createClient();
-    let cancelled = false;
-    let lastBeatAt = 0;
     lastActivityRef.current = Date.now();
 
     const markActive = () => {
@@ -48,23 +48,23 @@ export function PresenceHeartbeat() {
       return "online";
     };
 
-    const beat = async () => {
-      if (cancelled) return;
-      // Coalesce bursts: a tab refocus fires visibilitychange AND focus
-      // together, so skip a beat within 1s of the last to avoid two RPCs
-      // in the same frame. The 30s interval is never affected.
-      const t = Date.now();
-      if (t - lastBeatAt < 1_000) return;
-      lastBeatAt = t;
-      const { error } = await supabase.rpc("touch_presence", {
-        p_status: currentStatus(),
-      });
-      if (error && !cancelled) {
-        // Non-fatal: presence is best-effort. Log once per failure so a
-        // misconfigured RPC is visible without spamming.
-        console.error("[PresenceHeartbeat] touch_presence failed:", error.message);
-      }
-    };
+    const heartbeat = createPresenceHeartbeat({
+      userId,
+      sessionUserId: async () => {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        return data.session?.user.id ?? null;
+      },
+      refreshSession: async () => {
+        const { error } = await supabase.auth.refreshSession();
+        if (error) throw error;
+      },
+      send: (status) => supabase.rpc("touch_presence", { p_status: status }),
+      currentStatus,
+      isOnline: () => navigator.onLine !== false,
+      warn: (message) => console.warn("[PresenceHeartbeat]", message),
+    });
+    const beat = () => heartbeat.beat();
 
     // Activity listeners. `passive` so we never block scroll/input.
     const activityEvents: (keyof DocumentEventMap)[] = [
@@ -86,20 +86,22 @@ export function PresenceHeartbeat() {
     };
     document.addEventListener("visibilitychange", onReturn);
     window.addEventListener("focus", onReturn);
+    window.addEventListener("online", onReturn);
 
     void beat();
     const interval = setInterval(() => void beat(), HEARTBEAT_MS);
 
     return () => {
-      cancelled = true;
+      heartbeat.dispose();
       clearInterval(interval);
       activityEvents.forEach((e) =>
         document.removeEventListener(e, markActive),
       );
       document.removeEventListener("visibilitychange", onReturn);
       window.removeEventListener("focus", onReturn);
+      window.removeEventListener("online", onReturn);
     };
-  }, [accountId]);
+  }, [accountId, userId, loading, profileLoading]);
 
   return null;
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useCan } from "@/hooks/use-can";
 import { cn } from "@/lib/utils";
 import type { Contact, Deal, ContactNote, Tag, Conversation } from "@/types";
 import {
@@ -17,53 +18,85 @@ import {
   Bot,
   BotOff,
   Sparkles,
+  X,
+  FileText,
+  RefreshCw,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { format } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
+
+const AI_SUMMARY_NOTE_PREFIX = "[AI Summary]\n";
 
 interface ContactSidebarProps {
   contact: Contact | null;
   conversation?: Conversation | null;
   onToggleAi?: (conversationId: string, disabled: boolean) => void;
+  onContactTagsChange?: (contactId: string, tags: Tag[]) => void;
+  onConversationSummaryChange?: (
+    conversationId: string,
+    summary: string,
+    updatedAt: string
+  ) => void;
 }
 
 export function ContactSidebar({
   contact,
   conversation,
   onToggleAi,
+  onContactTagsChange,
+  onConversationSummaryChange,
 }: ContactSidebarProps) {
   const { accountId } = useAuth();
+  const canManageTags = useCan("send-messages");
+  const contactId = contact?.id;
+  const conversationId = conversation?.id;
   const [copied, setCopied] = useState(false);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [notes, setNotes] = useState<ContactNote[]>([]);
   const [tags, setTags] = useState<(Tag & { contact_tag_id: string })[]>([]);
+  const [allTags, setAllTags] = useState<Tag[]>([]);
+  const [savingTagId, setSavingTagId] = useState<string | null>(null);
   const [newNote, setNewNote] = useState("");
   const [addingNote, setAddingNote] = useState(false);
   const [togglingAi, setTogglingAi] = useState(false);
+  const [generatingSummary, setGeneratingSummary] = useState(false);
+  const [localSummary, setLocalSummary] = useState<{
+    conversationId: string;
+    summary: string;
+    updatedAt: string;
+  } | null>(null);
 
   const fetchContactData = useCallback(async () => {
-    if (!contact) return;
+    if (!contactId) return;
 
     const supabase = createClient();
 
-    // Fetch deals, notes, and tags in parallel
-    const [dealsRes, notesRes, tagsRes] = await Promise.all([
+    // Fetch deals, notes, assigned tags, and available account tags in parallel
+    const [dealsRes, notesRes, tagsRes, allTagsRes] = await Promise.all([
       supabase
         .from("deals")
         .select("*, stage:pipeline_stages(*)")
-        .eq("contact_id", contact.id)
+        .eq("contact_id", contactId)
         .order("created_at", { ascending: false }),
       supabase
         .from("contact_notes")
         .select("*")
-        .eq("contact_id", contact.id)
+        .eq("contact_id", contactId)
         .order("created_at", { ascending: false }),
       supabase
         .from("contact_tags")
         .select("id, tag_id, tags(*)")
-        .eq("contact_id", contact.id),
+        .eq("contact_id", contactId),
+      supabase.from("tags").select("*").order("name"),
     ]);
 
     if (dealsRes.data) setDeals(dealsRes.data);
@@ -77,12 +110,14 @@ export function ContactSidebar({
         }));
       setTags(mapped);
     }
-  }, [contact]);
+    if (allTagsRes.data) {
+      setAllTags(allTagsRes.data as Tag[]);
+    }
+  }, [contactId]);
 
   // Load on contact change. setContactData/setTags run inside async
   // Supabase callbacks, not synchronously in the effect body.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchContactData();
   }, [fetchContactData]);
 
@@ -161,9 +196,136 @@ export function ContactSidebar({
     setAddingNote(false);
   }, [contact, newNote, accountId]);
 
+  const assignedTagIds = useMemo(() => new Set(tags.map((t) => t.id)), [tags]);
+
+  const handleToggleTag = useCallback(
+    async (tag: Tag) => {
+      if (!contactId || !canManageTags || savingTagId) return;
+      setSavingTagId(tag.id);
+      const supabase = createClient();
+      const isAssigned = tags.some((t) => t.id === tag.id);
+
+      try {
+        if (isAssigned) {
+          const { error } = await supabase
+            .from("contact_tags")
+            .delete()
+            .eq("contact_id", contactId)
+            .eq("tag_id", tag.id);
+
+          if (error) {
+            console.error("Failed to remove tag:", error);
+            toast.error("Failed to remove tag");
+            return;
+          }
+
+          const next = tags.filter((t) => t.id !== tag.id);
+          setTags(next);
+          onContactTagsChange?.(contactId, next);
+        } else {
+          const { data, error } = await supabase
+            .from("contact_tags")
+            .insert({ contact_id: contactId, tag_id: tag.id })
+            .select("id")
+            .single();
+
+          if (error) {
+            if (error.code === "23505") {
+              await fetchContactData();
+              return;
+            }
+            console.error("Failed to assign tag:", error);
+            toast.error("Failed to assign tag");
+            return;
+          }
+
+          const next = [...tags, { ...tag, contact_tag_id: data.id as string }];
+          setTags(next);
+          onContactTagsChange?.(contactId, next);
+        }
+      } finally {
+        setSavingTagId(null);
+      }
+    },
+    [
+      contactId,
+      canManageTags,
+      savingTagId,
+      tags,
+      onContactTagsChange,
+      fetchContactData,
+    ]
+  );
+
+  const handleGenerateSummary = useCallback(async () => {
+    if (!conversationId || !canManageTags || generatingSummary) return;
+    setGeneratingSummary(true);
+    try {
+      const res = await fetch("/api/ai/summary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversation_id: conversationId }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        summary?: string;
+        updated_at?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.summary) {
+        toast.error(json.error ?? "Failed to generate summary");
+        return;
+      }
+      const updatedAt = json.updated_at ?? new Date().toISOString();
+      setLocalSummary({
+        conversationId,
+        summary: json.summary,
+        updatedAt,
+      });
+      onConversationSummaryChange?.(conversationId, json.summary, updatedAt);
+    } catch (err) {
+      console.error("Failed to generate summary:", err);
+      toast.error("Network error generating summary");
+    } finally {
+      setGeneratingSummary(false);
+    }
+  }, [
+    conversationId,
+    canManageTags,
+    generatingSummary,
+    onConversationSummaryChange,
+  ]);
+
+  const fallbackSummaryNote = useMemo(
+    () => notes.find((n) => n.note_text.startsWith(AI_SUMMARY_NOTE_PREFIX)) ?? null,
+    [notes]
+  );
+
+  const visibleNotes = useMemo(
+    () => notes.filter((n) => !n.note_text.startsWith(AI_SUMMARY_NOTE_PREFIX)),
+    [notes]
+  );
+
+  const matchingLocalSummary =
+    localSummary && localSummary.conversationId === conversationId
+      ? localSummary
+      : null;
+
+  const activeSummaryText =
+    matchingLocalSummary?.summary ??
+    conversation?.ai_summary ??
+    (fallbackSummaryNote
+      ? fallbackSummaryNote.note_text.slice(AI_SUMMARY_NOTE_PREFIX.length)
+      : null);
+
+  const activeSummaryUpdatedAt =
+    matchingLocalSummary?.updatedAt ??
+    conversation?.ai_summary_updated_at ??
+    fallbackSummaryNote?.created_at ??
+    null;
+
   if (!contact) {
     return (
-      <div className="flex h-full w-70 items-center justify-center border-l border-border bg-card">
+      <div className="flex h-full min-h-0 w-70 items-center justify-center border-l border-border bg-card">
         <p className="text-sm text-muted-foreground">Select a conversation</p>
       </div>
     );
@@ -173,8 +335,8 @@ export function ContactSidebar({
   const initials = displayName.charAt(0).toUpperCase();
 
   return (
-    <div className="flex h-full w-70 flex-col border-l border-border bg-card">
-      <ScrollArea className="flex-1">
+    <div className="flex h-full min-h-0 w-70 flex-col overflow-hidden border-l border-border bg-card">
+      <ScrollArea className="min-h-0 flex-1">
         <div className="p-4">
           {/* Contact Info */}
           <div className="flex flex-col items-center text-center">
@@ -274,6 +436,58 @@ export function ContactSidebar({
                   </Button>
                 </div>
               </div>
+
+              {/* AI Conversation Summary for Human Team */}
+              <div className="my-4 border-t border-border" />
+              <div>
+                <div className="flex items-center justify-between px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <FileText className="h-3 w-3 text-primary" />
+                    AI Summary
+                  </span>
+                  {canManageTags && (
+                    <button
+                      type="button"
+                      onClick={handleGenerateSummary}
+                      disabled={generatingSummary}
+                      aria-label={
+                        activeSummaryText ? "Refresh AI summary" : "Generate AI summary"
+                      }
+                      className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium normal-case tracking-normal text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+                    >
+                      {generatingSummary ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-3 w-3" />
+                      )}
+                      {activeSummaryText ? "Refresh" : "Summarize"}
+                    </button>
+                  )}
+                </div>
+                <div className="mt-2 rounded-lg border border-border bg-muted/40 p-2.5 text-xs">
+                  {activeSummaryText ? (
+                    <>
+                      <p className="whitespace-pre-wrap leading-relaxed text-foreground/90">
+                        {activeSummaryText}
+                      </p>
+                      {activeSummaryUpdatedAt && (
+                        <p className="mt-2 text-[10px] text-muted-foreground">
+                          Updated{" "}
+                          {formatDistanceToNow(new Date(activeSummaryUpdatedAt), {
+                            addSuffix: true,
+                          })}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-muted-foreground">
+                      {canManageTags
+                        ? "No summary yet. Auto-updates after AI replies, or click Summarize."
+                        : "No AI summary yet."}
+                    </p>
+                  )}
+                </div>
+              </div>
             </>
           )}
 
@@ -282,24 +496,76 @@ export function ContactSidebar({
 
           {/* Tags */}
           <div>
-            <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              <TagIcon className="h-3 w-3" />
-              Tags
+            <div className="flex items-center justify-between px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              <span className="flex items-center gap-2">
+                <TagIcon className="h-3 w-3" />
+                Tags
+              </span>
+              {canManageTags && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    aria-label="Assign tags"
+                    className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium normal-case tracking-normal text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Add
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    className="max-h-64 w-56 border-border bg-popover"
+                  >
+                    {allTags.length === 0 ? (
+                      <p className="px-2 py-2 text-xs text-muted-foreground">
+                        No tags available. Create tags in Settings.
+                      </p>
+                    ) : (
+                      allTags.map((tag) => (
+                        <DropdownMenuCheckboxItem
+                          key={tag.id}
+                          checked={assignedTagIds.has(tag.id)}
+                          disabled={savingTagId === tag.id}
+                          onCheckedChange={() => handleToggleTag(tag)}
+                          className="text-sm text-popover-foreground"
+                        >
+                          <span className="flex items-center gap-2">
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: tag.color }}
+                            />
+                            <span className="truncate">{tag.name}</span>
+                          </span>
+                        </DropdownMenuCheckboxItem>
+                      ))
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
-            <div className="mt-2 flex flex-wrap gap-1">
+            <div className="mt-2 flex flex-wrap gap-1.5">
               {tags.length === 0 ? (
                 <p className="px-1 text-xs text-muted-foreground">No tags</p>
               ) : (
                 tags.map((tag) => (
                   <span
                     key={tag.contact_tag_id}
-                    className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"
                     style={{
                       backgroundColor: `${tag.color}20`,
                       color: tag.color,
                     }}
                   >
-                    {tag.name}
+                    <span>{tag.name}</span>
+                    {canManageTags && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleTag(tag)}
+                        disabled={savingTagId === tag.id}
+                        aria-label={`Remove ${tag.name} tag`}
+                        className="rounded-full p-0.5 opacity-75 transition-opacity hover:opacity-100 disabled:opacity-40"
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    )}
                   </span>
                 ))
               )}
@@ -379,7 +645,7 @@ export function ContactSidebar({
               </div>
 
               <div className="mt-2 space-y-2">
-                {notes.map((note) => (
+                {visibleNotes.map((note) => (
                   <div
                     key={note.id}
                     className="rounded-lg bg-muted px-3 py-2"

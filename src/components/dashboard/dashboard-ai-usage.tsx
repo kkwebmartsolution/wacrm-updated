@@ -1,5 +1,7 @@
 'use client';
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -39,6 +41,8 @@ export function DashboardAiUsage() {
     }, 5000);
     return () => clearInterval(interval);
   }, [fetchUsage]);
+
+  if (loading && !summary) return <ContentSkeleton variant="cards" />;
 
   return (
     <Card className="border border-border bg-card">

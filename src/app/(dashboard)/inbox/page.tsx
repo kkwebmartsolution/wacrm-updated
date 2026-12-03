@@ -7,7 +7,7 @@ import {
   CONVERSATION_SELECT,
   normalizeConversation,
 } from "@/lib/inbox/conversations";
-import type { Conversation, Message, Contact, ConversationStatus } from "@/types";
+import type { Conversation, Message, Contact, ConversationStatus, Tag } from "@/types";
 import { useRealtime } from "@/hooks/use-realtime";
 import { ConversationList } from "@/components/inbox/conversation-list";
 import { MessageThread } from "@/components/inbox/message-thread";
@@ -597,6 +597,48 @@ export default function InboxPage() {
     [activeConversation]
   );
 
+  const handleContactTagsChange = useCallback(
+    (contactId: string, tags: Tag[]) => {
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.contact?.id === contactId
+            ? { ...c, contact: { ...c.contact, tags } }
+            : c
+        )
+      );
+      setActiveContact((prev) =>
+        prev?.id === contactId ? { ...prev, tags } : prev
+      );
+    },
+    []
+  );
+
+  const handleConversationSummaryChange = useCallback(
+    (conversationId: string, summary: string, updatedAt: string) => {
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === conversationId
+            ? {
+                ...c,
+                ai_summary: summary,
+                ai_summary_updated_at: updatedAt,
+              }
+            : c
+        )
+      );
+      setActiveConversation((prev) =>
+        prev?.id === conversationId
+          ? {
+              ...prev,
+              ai_summary: summary,
+              ai_summary_updated_at: updatedAt,
+            }
+          : prev
+      );
+    },
+    []
+  );
+
 
   // On mobile (<lg) we show a SINGLE pane — either the list or the
   // thread — rather than cramming both side-by-side. Selecting a
@@ -606,7 +648,7 @@ export default function InboxPage() {
   const hasActiveConv = !!activeConversation;
 
   return (
-    <div className="-m-4 flex h-[calc(100vh-3.5rem)] flex-col overflow-hidden sm:-m-6">
+    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden sm:-m-6">
       {/* WhatsApp connection banner — in the flex column, not absolute,
           so it pushes the panels down instead of overlapping them. */}
       {whatsappConnected === false && (
@@ -618,13 +660,13 @@ export default function InboxPage() {
         </div>
       )}
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Left panel: Conversation list.
             Hidden on mobile when a conversation is selected so the
             thread can occupy the full width. Always visible on lg+. */}
         <div
           className={cn(
-            "flex h-full flex-1 lg:flex-none",
+            "flex h-full min-h-0 flex-1 lg:flex-none",
             hasActiveConv ? "hidden lg:flex" : "flex",
           )}
         >
@@ -649,7 +691,7 @@ export default function InboxPage() {
             on the right. Issue #165. */}
         <div
           className={cn(
-            "flex h-full min-w-0 flex-1 lg:flex",
+            "flex h-full min-h-0 min-w-0 flex-1 lg:flex",
             hasActiveConv ? "flex" : "hidden lg:flex",
           )}
         >
@@ -674,14 +716,16 @@ export default function InboxPage() {
 
         {/* Right panel: Contact sidebar — desktop only, and only when the
             agent hasn't collapsed it via the thread-header toggle (#258).
-            On mobile it's always hidden (the `lg:block` below), so the
+            On mobile it's always hidden (the `lg:flex` below), so the
             toggle — which is itself desktop-only — never affects it. */}
         {contactPanelOpen && (
-          <div className="hidden lg:block">
+          <div className="hidden h-full min-h-0 shrink-0 lg:flex">
             <ContactSidebar
               contact={activeContact}
               conversation={activeConversation}
               onToggleAi={handleToggleAi}
+              onContactTagsChange={handleContactTagsChange}
+              onConversationSummaryChange={handleConversationSummaryChange}
             />
           </div>
         )}

@@ -1,0 +1,17 @@
+import { timingSafeEqual } from 'node:crypto';
+import { NextResponse } from 'next/server';
+import { processLearningQueue } from '@/lib/ai/learning';
+
+export const maxDuration = 120;
+
+export async function GET(request: Request) {
+  const expected = process.env.AUTOMATION_CRON_SECRET;
+  if (!expected)
+    return NextResponse.json({ error: 'cron not configured' }, { status: 503 });
+  const supplied = request.headers.get('x-cron-secret') ?? '';
+  const a = Buffer.from(supplied),
+    b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b))
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  return NextResponse.json(await processLearningQueue(undefined, 3));
+}

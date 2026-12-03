@@ -1,3 +1,4 @@
+import { retrieveChatMemories } from '@/lib/ai/learning'
 import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
@@ -97,10 +98,12 @@ export async function POST(request: Request) {
       latestUserMessage(messages),
     )
 
+    const learnedMemories = await retrieveChatMemories(supabase, accountId, latestUserMessage(messages))
     const systemPrompt = buildSystemPrompt({
       userPrompt: config.systemPrompt,
       mode: 'draft',
       knowledge,
+      learnedMemories,
     })
 
     const { text } = await generateReply({ config, systemPrompt, messages })

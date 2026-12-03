@@ -1,5 +1,7 @@
 'use client';
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useEffect, useState } from 'react';
 import { Shield, CheckCircle2, AlertCircle, HelpCircle, Loader2, Play, Activity } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -152,9 +154,7 @@ export function SuperadminConfig() {
           title="Superadmin Meta Configuration"
           description="View and verify CRM-wide Meta App and WhatsApp configuration variables."
         />
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="size-6 animate-spin text-primary" />
-        </div>
+        <ContentSkeleton variant="form" />
       </section>
     );
   }

@@ -22,6 +22,8 @@
 // this page after email verification.
 // ============================================================
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -221,10 +223,7 @@ export default function JoinPage() {
   if (peek === null || authedUserId === undefined) {
     return (
       <Card className="w-full max-w-md border-border bg-card">
-        <CardContent className="flex flex-col items-center gap-3 py-12">
-          <Loader2 className="size-6 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">Verifying invitation…</p>
-        </CardContent>
+        <CardContent className="py-6"><ContentSkeleton variant="form" rows={2} /></CardContent>
       </Card>
     );
   }

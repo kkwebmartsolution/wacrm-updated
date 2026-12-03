@@ -1,5 +1,7 @@
 'use client';
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -653,7 +655,7 @@ export default function BookingsPage() {
 
             {/* VIEW MODE 1: CALENDAR VIEW */}
             {viewMode === 'calendar' ? (
-              <BookingCalendar bookings={bookings} />
+              loading ? <ContentSkeleton variant="calendar" /> : <BookingCalendar bookings={bookings} />
             ) : (
               /* VIEW MODE 2: TABLE DATA VIEW */
               <div className="space-y-4">
@@ -699,9 +701,7 @@ export default function BookingsPage() {
                   </CardHeader>
                   <CardContent>
                     {loading ? (
-                      <div className="flex h-40 items-center justify-center">
-                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                      </div>
+                      <ContentSkeleton variant="table" />
                     ) : filteredBookings.length > 0 ? (
                       <div className="rounded-lg border border-border overflow-hidden text-sm">
                         <table className="w-full text-left">

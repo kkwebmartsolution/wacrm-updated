@@ -1,5 +1,7 @@
 'use client';
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -51,6 +53,8 @@ export function AiUsageCard() {
     }, 5000);
     return () => clearInterval(interval);
   }, [fetchUsage]);
+
+  if (loading && !data) return <ContentSkeleton variant="cards" />;
 
   return (
     <Card>

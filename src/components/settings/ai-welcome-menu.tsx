@@ -1,5 +1,7 @@
 'use client';
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
@@ -261,9 +263,7 @@ export function AiWelcomeMenu({ canEdit = true }: AiWelcomeMenuProps) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8 text-muted-foreground text-sm">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading welcome menu settings…
-      </div>
+      <ContentSkeleton variant="form" />
     );
   }
 

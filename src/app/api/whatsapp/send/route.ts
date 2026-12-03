@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server'
+import { processLearningQueue } from '@/lib/ai/learning';
+import { after, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import {
   checkRateLimit,
@@ -20,6 +21,8 @@ import {
 // endpoint reuses. This route is a thin adapter: resolve the
 // conversation, delegate, then map `SendMessageError` back onto the
 // dashboard's internal `{ error }` shape.
+export const maxDuration = 120;
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient()
@@ -182,6 +185,8 @@ export async function POST(request: Request) {
         templateMessageParams: template_message_params,
         replyToMessageId: reply_to_message_id,
       })
+
+      after(async () => { await processLearningQueue(accountId); });
 
       return NextResponse.json({
         success: true,

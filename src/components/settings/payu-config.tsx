@@ -1,5 +1,7 @@
 'use client';
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useEffect, useState } from 'react';
 import { CreditCard, Save, ShieldCheck, Loader2, Key, Lock, Radio } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -72,9 +74,7 @@ export function PayUConfig() {
 
   if (loading) {
     return (
-      <div className="flex h-40 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      </div>
+      <ContentSkeleton variant="form" />
     );
   }
 
