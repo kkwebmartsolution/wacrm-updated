@@ -26,10 +26,14 @@ export function createPresenceHeartbeat(deps: HeartbeatDependencies) {
   let lastWarning = '';
 
   function failed(error: PresenceError) {
-    if (disposed) return;
+    if (disposed || !deps.isOnline()) return;
     failures++;
     nextAttemptAt = now() + Math.min(5 * 60_000, HEARTBEAT_MS * 2 ** Math.min(failures, 4));
     const missingSchema = ['PGRST202', 'PGRST205', '42P01', '42883'].includes(error.code ?? '');
+    const isTransientNetwork = !error.code && !missingSchema;
+    // A single network blip (tab sleep/wake, page reload, brief drop) backs off
+    // and recovers quietly; only surface a warning if it persists across retries.
+    if (isTransientNetwork && failures < 3) return;
     const message = missingSchema
       ? 'Presence setup is missing. Apply 024_member_presence.sql in Supabase.'
       : `Presence temporarily unavailable (${error.code || 'network'}): ${error.message}`;

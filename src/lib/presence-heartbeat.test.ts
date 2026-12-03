@@ -68,15 +68,28 @@ describe('presence heartbeat recovery', () => {
     expect(deps.warn).toHaveBeenCalledTimes(1);
     expect(deps.warn).toHaveBeenCalledWith(expect.stringContaining('024_member_presence.sql'));
   });
-  it('catches network rejections and recovers after backoff', async () => {
+  it('catches network rejections and recovers after backoff without warning on a single blip', async () => {
     const { deps, heartbeat, advance } = setup();
     deps.send.mockRejectedValueOnce(new Error('Failed to fetch'));
     await expect(heartbeat.beat()).resolves.toBeUndefined();
+    expect(deps.warn).not.toHaveBeenCalled();
     advance(60_000);
     await heartbeat.beat();
     advance(30_000);
     await heartbeat.beat();
     expect(deps.send).toHaveBeenCalledTimes(3);
+  });
+  it('warns once when network failures persist across 3 consecutive attempts', async () => {
+    const { deps, heartbeat, advance } = setup();
+    deps.send.mockRejectedValue(new TypeError('Failed to fetch'));
+    await heartbeat.beat();
+    advance(60_000);
+    await heartbeat.beat();
+    expect(deps.warn).not.toHaveBeenCalled();
+    advance(120_000);
+    await heartbeat.beat();
+    expect(deps.warn).toHaveBeenCalledTimes(1);
+    expect(deps.warn).toHaveBeenCalledWith(expect.stringContaining('Failed to fetch'));
   });
   it('does not send after cleanup while session lookup is pending', async () => {
     const { deps, heartbeat } = setup();

@@ -77,22 +77,34 @@ export function PresenceHeartbeat() {
       document.addEventListener(e, markActive, { passive: true }),
     );
 
-    // Returning to the tab should beat immediately so a member flips
-    // back to online without a 30s wait. The debounce in beat() absorbs
-    // the visibilitychange + focus double-fire.
+    // Returning to the tab should beat promptly so a member flips
+    // back to online without a 30s wait. A brief delay lets the OS
+    // network stack settle after wake/reconnect (avoids spurious
+    // "Failed to fetch" errors), and the debounce in beat() absorbs
+    // visibilitychange + focus double-fires.
+    let returnTimer: ReturnType<typeof setTimeout> | null = null;
     const onReturn = () => {
       if (!document.hidden) markActive();
-      void beat();
+      if (returnTimer) clearTimeout(returnTimer);
+      returnTimer = setTimeout(() => {
+        returnTimer = null;
+        void beat();
+      }, 250);
+    };
+    const onPageHide = () => {
+      heartbeat.dispose();
     };
     document.addEventListener("visibilitychange", onReturn);
     window.addEventListener("focus", onReturn);
     window.addEventListener("online", onReturn);
+    window.addEventListener("pagehide", onPageHide);
 
     void beat();
     const interval = setInterval(() => void beat(), HEARTBEAT_MS);
 
     return () => {
       heartbeat.dispose();
+      if (returnTimer) clearTimeout(returnTimer);
       clearInterval(interval);
       activityEvents.forEach((e) =>
         document.removeEventListener(e, markActive),
@@ -100,6 +112,7 @@ export function PresenceHeartbeat() {
       document.removeEventListener("visibilitychange", onReturn);
       window.removeEventListener("focus", onReturn);
       window.removeEventListener("online", onReturn);
+      window.removeEventListener("pagehide", onPageHide);
     };
   }, [accountId, userId, loading, profileLoading]);
 
