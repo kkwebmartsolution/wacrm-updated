@@ -1,5 +1,7 @@
 'use client';
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, Plus, Tag as TagIcon, X } from 'lucide-react';
@@ -161,9 +163,7 @@ export function TagManager() {
       </CardHeader>
       <CardContent className="space-y-4">
         {loading ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="size-6 animate-spin text-primary" />
-          </div>
+          <ContentSkeleton />
         ) : (
           <>
             {tags.length > 0 ? (

@@ -147,6 +147,40 @@ Key pages:
 - [Architecture](https://wacrm.tech/docs/architecture)
 - [Troubleshooting](https://wacrm.tech/docs/troubleshooting)
 
+## Business Brain (conversation learning)
+
+Apply `supabase/migrations/044_ai_conversation_learning.sql` after migration 043,
+then deploy the app. Each account uses its existing active AI provider/model/key
+for learning; no additional model or embeddings key is required.
+
+New non-AI team text replies queue automatically. A bounded background task runs
+after dashboard/API sends. Configure your scheduler to call
+`GET /api/ai/learning/cron` every minute with the `x-cron-secret` header matching
+`AUTOMATION_CRON_SECRET`. This drains history/backlogs and retries; each call
+processes at most three replies. Without the scheduler, live sends still process
+one queued reply and admins can use **Process next batch**.
+
+In **AI Agents → Business Brain**, admins can pause learning and memory usage,
+queue up to 200 previously unprocessed team replies per click, retry failures,
+inspect source evidence, forget individual lessons, or forget everything and
+pause. Reset leaves source-processing tombstones so importing history does not
+immediately recreate forgotten lessons. New replies can teach similar lessons
+after learning is enabled again.
+
+The brain stores account-private reference memory, not fine-tuned model weights.
+It learns reusable answers/style grounded in human replies, with customer text as
+context; bot/AI messages are excluded. It does not process attachments. Obvious
+contact details and secrets are redacted before extraction, and unsupported or
+private output is rejected. Admins should review learned lessons; model extraction
+is not a guarantee of correctness or complete anonymization. Explicit instructions
+and curated knowledge take priority; memories older than 180 days are not used in
+replies. Learning calls use the existing token-usage/wallet billing mechanism.
+
+Jobs and memories use RLS account isolation. Worker RPCs are service-role only;
+leases avoid duplicate processing, source edits/deletions invalidate memories,
+and pause/reset prevents in-flight jobs from publishing stale results. Existing
+AI replies continue if the migration or learning service is unavailable.
+
 ## Stack
 
 - **App** — Next.js 16 (App Router), React 19, TypeScript, Tailwind v4.

@@ -1,5 +1,7 @@
 'use client';
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -447,9 +449,7 @@ export function TemplateManager() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="size-6 animate-spin text-primary" />
-      </div>
+      <ContentSkeleton />
     );
   }
 

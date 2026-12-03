@@ -1,14 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bot, Sparkles, Settings2 } from 'lucide-react';
+import { Bot, Sparkles, Settings2, Brain } from 'lucide-react';
+import { BusinessBrain } from '@/components/agents/business-brain';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { AiPlayground } from '@/components/agents/ai-playground';
 import { AiConfig } from '@/components/settings/ai-config';
 
 import { SubscriptionGate } from '@/components/subscription/subscription-gate';
 
-type Tab = 'playground' | 'setup';
+type Tab = 'playground' | 'setup' | 'brain';
 
 export default function AgentsPage() {
   const [tab, setTab] = useState<Tab>('playground');
@@ -57,6 +58,9 @@ export default function AgentsPage() {
             className="mt-6"
           >
             <TabsList>
+              <TabsTrigger value="brain">
+                <Brain className="mr-1.5 h-4 w-4" /> Business Brain
+              </TabsTrigger>
               <TabsTrigger value="playground">
                 <Sparkles className="mr-1.5 h-4 w-4" /> Playground
               </TabsTrigger>
@@ -71,6 +75,9 @@ export default function AgentsPage() {
 
             <TabsContent value="setup" className="mt-4">
               <AiConfig />
+            </TabsContent>
+            <TabsContent value="brain" className="mt-4">
+              <BusinessBrain />
             </TabsContent>
           </Tabs>
         )}

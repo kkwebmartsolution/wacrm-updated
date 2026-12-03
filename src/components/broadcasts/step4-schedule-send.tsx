@@ -1,5 +1,7 @@
 'use client';
 
+import { Skeleton } from "@/components/ui/skeleton";
+
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { MessageTemplate } from '@/types';
@@ -126,7 +128,7 @@ export function Step4ScheduleSend({
             <p className="text-xs text-muted-foreground">Estimated Reach</p>
             <div className="flex items-center gap-1.5">
               {loadingReach ? (
-                <Loader2 className="h-3 w-3 animate-spin text-primary" />
+                <Skeleton className="h-4 w-24" />
               ) : (
                 <>
                   <Users className="h-3.5 w-3.5 text-primary" />

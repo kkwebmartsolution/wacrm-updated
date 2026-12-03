@@ -1,5 +1,7 @@
 'use client';
 
+import { PageSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -19,20 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  ArrowLeft,
-  Loader2,
-  Users,
-  Send,
-  CheckCheck,
-  Eye,
-  AlertCircle,
-  MessageCircle,
-  Filter,
-  Download,
-  ChevronDown,
-  Trash2,
-} from 'lucide-react';
+import { ArrowLeft, Users, Send, CheckCheck, Eye, AlertCircle, MessageCircle, Filter, Download, ChevronDown, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   getBroadcastStatus,
@@ -245,9 +234,7 @@ export default function BroadcastDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      </div>
+      <PageSkeleton variant="table" />
     );
   }
 

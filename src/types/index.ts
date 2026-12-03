@@ -160,6 +160,8 @@ export interface Conversation {
   updated_at: string;
   contact?: Contact;
   ai_autoreply_disabled?: boolean;
+  ai_summary?: string | null;
+  ai_summary_updated_at?: string | null;
 }
 
 // ============================================================

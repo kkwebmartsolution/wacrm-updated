@@ -1,5 +1,7 @@
 'use client';
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -109,6 +111,8 @@ export function SuperadminAiBillingCard() {
       setAddingBalance(false);
     }
   };
+
+  if (loading) return <ContentSkeleton variant="form" />;
 
   return (
     <Card>

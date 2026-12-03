@@ -1,19 +1,12 @@
 'use client';
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useEffect, useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { CustomField, Tag } from '@/types';
 import { Button } from '@/components/ui/button';
-import {
-  Users,
-  Tags,
-  Filter,
-  Upload,
-  Loader2,
-  ArrowRight,
-  ArrowLeft,
-  X,
-} from 'lucide-react';
+import { Users, Tags, Filter, Upload, ArrowRight, ArrowLeft, X } from 'lucide-react';
 
 type AudienceType = 'all' | 'tags' | 'custom_field' | 'csv';
 type CustomFieldOperator = 'is' | 'is_not' | 'contains';
@@ -307,7 +300,7 @@ export function Step2SelectAudience({
         <div className="rounded-xl border border-border bg-card/50 p-4">
           <p className="mb-3 text-sm font-medium text-foreground">Select Tags</p>
           {loadingTags ? (
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            <ContentSkeleton rows={2} />
           ) : tags.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               No tags found. Create tags in Settings.
@@ -343,7 +336,7 @@ export function Step2SelectAudience({
         <div className="space-y-3 rounded-xl border border-border bg-card/50 p-4">
           <p className="text-sm font-medium text-foreground">Custom Field Filter</p>
           {loadingFields ? (
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            <ContentSkeleton rows={2} />
           ) : customFields.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               No custom fields defined. Create one in Settings → Custom Fields.
@@ -430,10 +423,7 @@ export function Step2SelectAudience({
       <div className="rounded-xl border border-border bg-card/50 p-4">
         <p className="mb-2 text-sm font-medium text-foreground">Audience Summary</p>
         {loadingCount ? (
-          <div className="flex items-center gap-2">
-            <Loader2 className="h-4 w-4 animate-spin text-primary" />
-            <span className="text-xs text-muted-foreground">Calculating…</span>
-          </div>
+          <ContentSkeleton rows={1} />
         ) : estimatedCount !== null ? (
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-primary" />

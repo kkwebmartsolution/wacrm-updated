@@ -1,15 +1,10 @@
 "use client"
 
+import { PageSkeleton } from "@/components/ui/loading-skeleton";
+
 import { use, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import {
-  ArrowLeft,
-  Check,
-  Loader2,
-  X,
-  ChevronDown,
-  ChevronRight,
-} from "lucide-react"
+import { ArrowLeft, Check, X, ChevronDown, ChevronRight } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client"
 import type {
@@ -75,9 +70,7 @@ export default function AutomationLogsPage({
 
   if (!automation || logs === null) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      </div>
+      <PageSkeleton variant="table" />
     )
   }
 

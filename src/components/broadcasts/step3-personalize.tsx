@@ -1,5 +1,7 @@
 'use client';
 
+import { ContentSkeleton } from "@/components/ui/loading-skeleton";
+
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Contact, CustomField, MessageTemplate } from '@/types';
@@ -12,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ArrowLeft, ArrowRight, Eye, ImageIcon, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, ImageIcon } from 'lucide-react';
 
 type VariableType = 'static' | 'field' | 'custom_field';
 
@@ -414,17 +416,18 @@ export function Step3Personalize({
           <Eye className="h-4 w-4 text-primary" />
           <p className="text-sm font-medium text-foreground">Live Preview</p>
           <span className="text-xs text-muted-foreground">({previewLabel})</span>
-          {loadingPreview && (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-          )}
         </div>
-        <div className="rounded-lg bg-[#0e1a12] p-3">
-          <div className="ml-auto max-w-[85%] rounded-lg bg-primary/30 px-3 py-2 shadow-sm">
-            <p className="whitespace-pre-wrap text-sm text-primary">
-              {previewText}
-            </p>
+        {loadingPreview ? (
+          <ContentSkeleton variant="chat" rows={1} />
+        ) : (
+          <div className="rounded-lg bg-[#0e1a12] p-3">
+            <div className="ml-auto max-w-[85%] rounded-lg bg-primary/30 px-3 py-2 shadow-sm">
+              <p className="whitespace-pre-wrap text-sm text-primary">
+                {previewText}
+              </p>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {unmappedKeys.length > 0 && (

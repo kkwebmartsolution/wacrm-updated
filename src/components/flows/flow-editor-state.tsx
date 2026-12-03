@@ -256,6 +256,10 @@ export function FlowEditorProvider({
 
   const [saving, setSaving] = useState(false);
   const [activating, setActivating] = useState(false);
+  // Keep latest nodes in a ref so addNode can synchronously compute and return
+  // the newly generated node_key under React 19 batched state updaters.
+  const nodesRef = useRef(state.nodes);
+  nodesRef.current = state.nodes;
   // dirty flips on user edits; status-only updates (after the activate
   // API succeeds) use setStateRaw so they don't falsely re-flag the
   // form as dirty.
@@ -474,26 +478,30 @@ export function FlowEditorProvider({
     (type: NodeType): string => {
       const meta = NODE_META[type];
       const base = slugify(meta.label, type);
-      let createdKey = base;
+      const node_key = uniqueNodeKey(base, nodesRef.current);
+      const next: BuilderNode = {
+        node_key,
+        node_type: type,
+        config: defaultConfigFor(type),
+      };
+      nodesRef.current = [...nodesRef.current, next];
       setState((s) => {
-        const node_key = uniqueNodeKey(base, s.nodes);
-        createdKey = node_key;
-        const next: BuilderNode = {
-          node_key,
-          node_type: type,
-          config: defaultConfigFor(type),
-        };
+        const resolvedKey = s.nodes.some((n) => n.node_key === node_key)
+          ? uniqueNodeKey(base, s.nodes)
+          : node_key;
+        const resolvedNode =
+          resolvedKey === node_key ? next : { ...next, node_key: resolvedKey };
         return {
           ...s,
-          nodes: [...s.nodes, next],
+          nodes: [...s.nodes, resolvedNode],
           // If this is the first node and it's a start, pick it as
           // the entry automatically. Saves a click.
           entry_node_id:
             s.entry_node_id ??
-            (type === "start" ? node_key : s.entry_node_id ?? null),
+            (type === "start" ? resolvedKey : s.entry_node_id ?? null),
         };
       });
-      return createdKey;
+      return node_key;
     },
     [setState],
   );
