@@ -1,5 +1,5 @@
 export const LEARNING_SETUP_MESSAGE =
-  'Business Brain database setup is incomplete. Ask an administrator to apply migration 044_ai_conversation_learning.sql.';
+  'Business Brain database setup is incomplete. Ask an administrator to apply migrations through 046_ai_learning_opt_in.sql.';
 
 export function isLearningSchemaMissing(
   error: { code?: string } | null | undefined

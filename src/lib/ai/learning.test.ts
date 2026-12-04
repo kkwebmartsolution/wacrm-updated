@@ -88,8 +88,16 @@ describe('learning validation', () => {
 });
 
 function mockDb(
-  options: { isAi?: boolean; sender?: string; save?: boolean } = {}
+  options: {
+    isAi?: boolean;
+    sender?: string;
+    save?: boolean;
+    consent?: { enabled: boolean; opted_in_at: string | null } | null;
+    consentError?: boolean;
+    pauseBeforeGeneration?: boolean;
+  } = {}
 ) {
+  let consentReads = 0;
   const filters: unknown[][] = [];
   const updates: unknown[] = [];
   const source = {
@@ -141,6 +149,15 @@ function mockDb(
         error: null,
       })),
       single: vi.fn(async () => ({ data: source, error: null })),
+      maybeSingle: vi.fn(async () => ({
+        data:
+          options.pauseBeforeGeneration && ++consentReads > 1
+            ? { enabled: false, opted_in_at: null }
+            : options.consent === undefined
+              ? { enabled: true, opted_in_at: '2026-12-04T00:00:00Z' }
+              : options.consent,
+        error: options.consentError ? { code: '42703' } : null,
+      })),
       update: vi.fn((value: unknown) => {
         updates.push(value);
         return chain;
@@ -172,6 +189,27 @@ describe('durable learning worker', () => {
     });
     mocks.track.mockResolvedValue(undefined);
   });
+  it.each([
+    { consent: null },
+    { consent: { enabled: true, opted_in_at: null } },
+    { consent: { enabled: false, opted_in_at: '2026-12-04T00:00:00Z' } },
+    { consentError: true },
+    { pauseBeforeGeneration: true },
+  ])(
+    'does not send chats to the provider without current consent: %j',
+    async (options) => {
+      const { db, rpc } = mockDb(options);
+      expect(await processLearningQueue('account-a', 1, db)).toEqual({
+        processed: 0,
+        failed: 0,
+      });
+      expect(mocks.generate).not.toHaveBeenCalled();
+      expect(mocks.track).not.toHaveBeenCalled();
+      expect(
+        rpc.mock.calls.some(([name]) => name === 'finish_ai_learning_job')
+      ).toBe(false);
+    }
+  );
   it('uses the account configured model, scopes all reads/writes, and bills its usage', async () => {
     const { db, rpc, filters } = mockDb();
     expect(await processLearningQueue('account-a', 1, db)).toEqual({
@@ -250,7 +288,8 @@ describe('learned memory retrieval', () => {
     const rpc = vi
       .fn()
       .mockResolvedValue({ data: null, error: new Error('missing migration') });
-    const db = { rpc } as unknown as SupabaseClient;
+    const { db } = mockDb();
+    db.rpc = rpc;
     expect(
       await retrieveChatMemories(db, 'account-b', 'camera rental')
     ).toEqual([]);
@@ -258,5 +297,12 @@ describe('learned memory retrieval', () => {
       p_account_id: 'account-b',
       p_query: 'camera rental',
     });
+  });
+  it('does not retrieve memories from a legacy default-ON account', async () => {
+    const { db, rpc } = mockDb({
+      consent: { enabled: true, opted_in_at: null },
+    });
+    expect(await retrieveChatMemories(db, 'account-a', 'rental')).toEqual([]);
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

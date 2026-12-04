@@ -3,6 +3,7 @@ import { loadAiConfig } from './config';
 import { generateReply } from './generate';
 import { supabaseAdmin } from './admin-client';
 import { trackAiTokenUsage } from './token-tracker';
+import { hasLearningConsent } from './learning-consent';
 
 export interface LearnedMemory {
   kind: 'faq' | 'style';
@@ -108,6 +109,7 @@ export async function processLearningQueue(
       const job = (data as LearningJob[] | null)?.[0];
       if (!job) break;
       try {
+        if (!(await hasLearningConsent(db, job.account_id))) break;
         const config = await loadAiConfig(db, job.account_id);
         if (!config) throw new Error('AI configuration unavailable');
         const { data: source, error: sourceError } = await db
@@ -148,14 +150,14 @@ export async function processLearningQueue(
           2500
         );
         const input = JSON.stringify({
-          context: [...(prior ?? [])]
-            .reverse()
-            .map((m) => ({
-              role: m.sender_type,
-              text: redactLearningText(m.content_text ?? '').slice(0, 800),
-            })),
+          context: [...(prior ?? [])].reverse().map((m) => ({
+            role: m.sender_type,
+            text: redactLearningText(m.content_text ?? '').slice(0, 800),
+          })),
           source_human_reply: sourceText,
         });
+        // Recheck after transcript reads in case an admin paused learning.
+        if (!(await hasLearningConsent(db, job.account_id))) break;
         const output = await generateReply({
           config,
           systemPrompt: LEARNING_PROMPT,
@@ -221,6 +223,7 @@ export async function retrieveChatMemories(
   query: string
 ): Promise<string[]> {
   try {
+    if (!(await hasLearningConsent(db, accountId))) return [];
     const { data, error } = await db.rpc('match_ai_chat_memories', {
       p_account_id: accountId,
       p_query: query.slice(0, 1000),

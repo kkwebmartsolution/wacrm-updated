@@ -3,7 +3,7 @@
 BEGIN;
 CREATE TABLE IF NOT EXISTS public.ai_learning_settings (
   account_id uuid PRIMARY KEY REFERENCES public.accounts(id) ON DELETE CASCADE,
-  enabled boolean NOT NULL DEFAULT true
+  enabled boolean NOT NULL DEFAULT false
 );
 CREATE TABLE IF NOT EXISTS public.ai_learning_jobs (
   message_id uuid PRIMARY KEY REFERENCES public.messages(id) ON DELETE CASCADE,

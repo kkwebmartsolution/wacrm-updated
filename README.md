@@ -149,11 +149,18 @@ Key pages:
 
 ## Business Brain (conversation learning)
 
-Apply `supabase/migrations/044_ai_conversation_learning.sql` after migration 043,
-then deploy the app. Each account uses its existing active AI provider/model/key
+Apply migrations 044, 045 and `046_ai_learning_opt_in.sql` after migration 043,
+then deploy the app. Stop app/cron learning workers before applying 046 and
+restart them with the updated app so old in-flight requests finish before rollout.
+Migration 046 pauses legacy learning settings, invalidates their job leases,
+and requires a fresh admin opt-in; existing memories and chats are preserved.
+Learning and learned-memory usage are OFF until an admin enables Business Brain.
+Missing consent or database setup blocks learning. This control covers Business
+Brain learning only; AI replies, drafts and summaries have separate execution paths.
+Each account uses its existing active AI provider/model/key
 for learning; no additional model or embeddings key is required.
 
-New non-AI team text replies queue automatically. A bounded background task runs
+After admin opt-in, new non-AI team text replies queue automatically. A bounded background task runs
 after dashboard/API sends. Configure your scheduler to call
 `GET /api/ai/learning/cron` every minute with the `x-cron-secret` header matching
 `AUTOMATION_CRON_SECRET`. This drains history/backlogs and retries; each call

@@ -39,7 +39,7 @@ export async function GET(request: Request) {
       await Promise.all([
         supabase
           .from('ai_learning_settings')
-          .select('enabled')
+          .select('enabled, opted_in_at')
           .eq('account_id', accountId)
           .maybeSingle(),
         supabase
@@ -87,7 +87,7 @@ export async function GET(request: Request) {
         'Could not load Business Brain. Please retry.'
       );
     return NextResponse.json({
-      enabled: settings.data?.enabled ?? true,
+      enabled: settings.data?.enabled === true && !!settings.data?.opted_in_at,
       memories: memories.data ?? [],
       total: memories.count ?? 0,
       pending: pending.count ?? 0,

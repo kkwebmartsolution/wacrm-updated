@@ -25,7 +25,7 @@ vi.mock('@/lib/rate-limit', () => ({
   RATE_LIMITS: { adminAction: {} },
   rateLimitResponse: vi.fn(),
 }));
-import { POST, DELETE } from './route';
+import { GET, POST, DELETE } from './route';
 
 describe('Business Brain account controls', () => {
   beforeEach(() => {
@@ -52,6 +52,49 @@ describe('Business Brain account controls', () => {
     expect(h.rpc).not.toHaveBeenCalled();
     expect(h.after).not.toHaveBeenCalled();
   });
+  it.each(['enable', 'pause', 'reset', 'history', 'retry', 'process'])(
+    'rejects non-admin %s before accessing the database',
+    async (action) => {
+      h.role.mockRejectedValue(new Error('Forbidden'));
+      const response = await POST(
+        new Request('http://localhost/api/ai/learning', {
+          method: 'POST',
+          body: JSON.stringify({ action }),
+        })
+      );
+      expect(response.status).toBe(403);
+      expect(h.rpc).not.toHaveBeenCalled();
+      expect(h.after).not.toHaveBeenCalled();
+    }
+  );
+  it.each([
+    [null, false],
+    [{ enabled: true, opted_in_at: null }, false],
+    [{ enabled: false, opted_in_at: '2026-12-04T00:00:00Z' }, false],
+    [{ enabled: true, opted_in_at: '2026-12-04T00:00:00Z' }, true],
+  ])(
+    'reports learning enabled only with explicit consent: %j',
+    async (settings, expected) => {
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        order: () => chain,
+        range: () => chain,
+        maybeSingle: () => chain,
+        then: (resolve: (value: unknown) => void) =>
+          resolve({ data: settings, error: null }),
+      };
+      h.role.mockResolvedValue({
+        accountId: 'own-account',
+        supabase: { from: () => chain },
+      });
+      const response = await GET(
+        new Request('http://localhost/api/ai/learning')
+      );
+      expect(response.status).toBe(200);
+      expect((await response.json()).enabled).toBe(expected);
+    }
+  );
   it('ignores supplied account IDs and schedules work after the response', async () => {
     const response = await POST(
       new Request('http://localhost/api/ai/learning', {

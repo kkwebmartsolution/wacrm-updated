@@ -144,7 +144,7 @@ function BrainPanel() {
               <p className="font-medium">Business Brain setup is pending</p>
               <p>
                 {canEdit
-                  ? 'Run supabase/migrations/044_ai_conversation_learning.sql in your Supabase SQL Editor, then retry.'
+                  ? 'Apply database migrations through 046_ai_learning_opt_in.sql, then retry.'
                   : 'Ask your account administrator to complete the Business Brain database setup.'}
               </p>
             </div>
@@ -170,9 +170,10 @@ function BrainPanel() {
                     <Brain className="text-primary size-5" /> Business Brain
                   </CardTitle>
                   <CardDescription>
-                    Your account learns reusable answers and communication style
-                    from your team&apos;s chats. Learned memory improves
-                    automatic replies, AI drafts and playground answers.
+                    When enabled by an admin, your account learns reusable
+                    answers and communication style from your team&apos;s chats.
+                    Learned memory improves automatic replies, AI drafts and
+                    playground answers.
                   </CardDescription>
                 </div>
                 <Switch
@@ -217,11 +218,12 @@ function BrainPanel() {
                 ))}
               </div>
               <p className="text-muted-foreground text-xs">
-                New team replies are learned automatically using your configured
-                model. Customer messages provide context; AI/bot replies are
-                excluded as evidence. Your instructions and knowledge base take
-                priority. Learning uses AI tokens and your usual wallet billing.
-                Memories older than 180 days are excluded from replies.
+                Learning is off by default. Once an admin enables it, new team
+                replies are learned using your configured model. Customer
+                messages provide context; AI/bot replies are excluded as
+                evidence. Your instructions and knowledge base take priority.
+                Learning uses AI tokens and your usual wallet billing. Memories
+                older than 180 days are excluded from replies.
               </p>
               {canEdit && (
                 <div className="flex flex-wrap gap-2">
