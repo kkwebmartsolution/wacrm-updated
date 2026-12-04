@@ -147,6 +147,16 @@ Key pages:
 - [Architecture](https://wacrm.tech/docs/architecture)
 - [Troubleshooting](https://wacrm.tech/docs/troubleshooting)
 
+## Annual Pro subscription
+
+Apply `supabase/migrations/047_yearly_pro_plan.sql` before deploying the annual
+billing update. Pro costs INR 5,999 per year including GST; checkout adds no
+additional GST. The migration disables `FREEVIP` and enables `KKWEBMARTFREEE`
+for 100% off one year of Pro. Existing subscriptions retain their expiry dates.
+New paid and coupon activations last one calendar year. Pending legacy monthly
+checkouts retain their original 30-day term. Superadmin pricing now edits the
+GST-inclusive annual price.
+
 ## Business Brain (conversation learning)
 
 Apply migrations 044, 045 and `046_ai_learning_opt_in.sql` after migration 043,

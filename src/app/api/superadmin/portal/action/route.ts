@@ -83,7 +83,7 @@ export async function POST(request: Request) {
 
     if (action === 'set_subscription_price') {
       const price = Number(body.price);
-      if (isNaN(price) || price < 0) {
+      if (!Number.isFinite(price) || price < 0) {
         return NextResponse.json({ error: 'Invalid subscription price' }, { status: 400 });
       }
 
@@ -94,14 +94,16 @@ export async function POST(request: Request) {
         .maybeSingle();
 
       if (existing) {
-        await db
+        const { error } = await db
           .from('superadmin_billing_configs')
-          .update({ monthly_subscription_price_inr: price, updated_at: new Date().toISOString() })
+          .update({ yearly_subscription_price_inr: price, updated_at: new Date().toISOString() })
           .eq('id', existing.id);
+        if (error) throw error;
       } else {
-        await db
+        const { error } = await db
           .from('superadmin_billing_configs')
-          .insert({ monthly_subscription_price_inr: price });
+          .insert({ yearly_subscription_price_inr: price });
+        if (error) throw error;
       }
 
       return NextResponse.json({ success: true, price });

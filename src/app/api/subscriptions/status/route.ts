@@ -1,3 +1,4 @@
+import { DEFAULT_YEARLY_PRICE_INR } from '@/lib/payments/subscription-plan';
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/ai/admin-client';
 import { cookies } from 'next/headers';
@@ -49,7 +50,7 @@ export async function GET(request: Request) {
       return NextResponse.json({
         is_pro: false,
         subscription: null,
-        monthly_price_inr: 499.00,
+        yearly_price_inr: DEFAULT_YEARLY_PRICE_INR,
       });
     }
 
@@ -64,21 +65,21 @@ export async function GET(request: Request) {
       .limit(1)
       .maybeSingle();
 
-    // Fetch monthly subscription pricing
+    // Fetch yearly subscription pricing
     const { data: priceData } = await db
       .from('superadmin_billing_configs')
-      .select('monthly_subscription_price_inr')
+      .select('yearly_subscription_price_inr')
       .order('created_at', { ascending: true })
       .limit(1)
       .maybeSingle();
 
-    const monthlyPrice = Number(priceData?.monthly_subscription_price_inr ?? 499.00);
+    const yearlyPrice = Number(priceData?.yearly_subscription_price_inr ?? DEFAULT_YEARLY_PRICE_INR);
 
     return NextResponse.json({
       account_id: accountId,
       is_pro: Boolean(activeSub),
       subscription: activeSub || null,
-      monthly_price_inr: monthlyPrice,
+      yearly_price_inr: yearlyPrice,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to check subscription status' }, { status: 500 });

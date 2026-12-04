@@ -1,3 +1,4 @@
+import { DEFAULT_YEARLY_PRICE_INR } from '@/lib/payments/subscription-plan';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { supabaseAdmin } from '@/lib/ai/admin-client';
@@ -46,13 +47,13 @@ export async function GET() {
     // 4. Token Rate & Subscription Pricing Configs
     const { data: rateData } = await db
       .from('superadmin_billing_configs')
-      .select('token_rate_per_1k_inr, monthly_subscription_price_inr')
+      .select('token_rate_per_1k_inr, yearly_subscription_price_inr')
       .order('created_at', { ascending: true })
       .limit(1)
       .maybeSingle();
 
     const tokenRatePer1kInr = Number(rateData?.token_rate_per_1k_inr ?? 0.15);
-    const monthlySubscriptionPriceInr = Number(rateData?.monthly_subscription_price_inr ?? 499.00);
+    const yearlySubscriptionPriceInr = Number(rateData?.yearly_subscription_price_inr ?? DEFAULT_YEARLY_PRICE_INR);
 
     // 5. Active Subscriptions map per account
     const { data: subscriptions } = await db
@@ -97,7 +98,7 @@ export async function GET() {
       total_tokens_used: totalTokensUsed,
       total_cost_inr: Number(totalCostInr.toFixed(4)),
       token_rate_per_1k_inr: tokenRatePer1kInr,
-      monthly_subscription_price_inr: monthlySubscriptionPriceInr,
+      yearly_subscription_price_inr: yearlySubscriptionPriceInr,
       coupons: coupons || [],
       accounts: formattedAccounts,
     });

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/ai/admin-client';
+import { DEFAULT_YEARLY_PRICE_INR, isRetiredCoupon } from '@/lib/payments/subscription-plan';
 
 export async function POST(request: Request) {
   try {
@@ -11,6 +12,10 @@ export async function POST(request: Request) {
     }
 
     const db = supabaseAdmin();
+
+    if (isRetiredCoupon(code)) {
+      return NextResponse.json({ error: 'This coupon is no longer active' }, { status: 400 });
+    }
 
     // 1. Fetch coupon details
     const { data: coupon, error } = await db
@@ -27,7 +32,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'This coupon is no longer active' }, { status: 400 });
     }
 
-    if (coupon.valid_until && new Date(coupon.valid_until) < new Date()) {
+    if (coupon.valid_until && new Date(coupon.valid_until) <= new Date()) {
       return NextResponse.json({ error: 'This coupon has expired' }, { status: 400 });
     }
 
@@ -35,15 +40,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'This coupon has reached maximum usage limit' }, { status: 400 });
     }
 
-    // 2. Fetch current monthly subscription price
+    // 2. Fetch current yearly subscription price
     const { data: priceData } = await db
       .from('superadmin_billing_configs')
-      .select('monthly_subscription_price_inr')
+      .select('yearly_subscription_price_inr')
       .order('created_at', { ascending: true })
       .limit(1)
       .maybeSingle();
 
-    const originalPrice = Number(priceData?.monthly_subscription_price_inr ?? 499.00);
+    const originalPrice = Number(priceData?.yearly_subscription_price_inr ?? DEFAULT_YEARLY_PRICE_INR);
     let finalPrice = originalPrice;
 
     if (coupon.is_100_percent_free || coupon.discount_percent >= 100) {

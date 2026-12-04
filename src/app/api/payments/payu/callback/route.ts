@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/ai/admin-client';
 import { engineSendText } from '@/lib/flows/meta-send';
+import { yearlySubscriptionExpiry } from '@/lib/payments/subscription-plan';
 
 function getSiteUrl(): string {
   let url = (process.env.NEXT_PUBLIC_SITE_URL || '').trim();
@@ -108,8 +109,10 @@ export async function POST(request: Request) {
         const amountPaid = Number(bodyData.amount || 0);
 
         if (accountId) {
-          const expiresAt = new Date();
-          expiresAt.setDate(expiresAt.getDate() + 30);
+          // Older pending checkouts retain the 30-day term they purchased.
+          const expiresAt = parts[3] === 'YEARLY'
+            ? yearlySubscriptionExpiry(new Date())
+            : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
           // Deactivate older active subscriptions
           await db
@@ -118,7 +121,7 @@ export async function POST(request: Request) {
             .eq('account_id', accountId)
             .eq('status', 'active');
 
-          // Create active 30-day Pro subscription
+          // Create Pro subscription for the purchased billing period.
           await db.from('subscriptions').insert({
             account_id: accountId,
             plan_type: 'pro',

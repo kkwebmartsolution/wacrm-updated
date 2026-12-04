@@ -66,7 +66,7 @@ interface PortalData {
   total_tokens_used: number;
   total_cost_inr: number;
   token_rate_per_1k_inr: number;
-  monthly_subscription_price_inr: number;
+  yearly_subscription_price_inr: number;
   coupons: Coupon[];
   accounts: AccountRow[];
 }
@@ -86,7 +86,7 @@ export default function SuperadminPage() {
   // Rate & Subscription Price editor state
   const [rateInput, setRateInput] = useState<string>('0.15');
   const [savingRate, setSavingRate] = useState(false);
-  const [subPriceInput, setSubPriceInput] = useState<string>('499.00');
+  const [subPriceInput, setSubPriceInput] = useState<string>('5999.00');
   const [savingSubPrice, setSavingSubPrice] = useState(false);
 
   // Balance edit modal / inline state
@@ -126,7 +126,7 @@ export default function SuperadminPage() {
         const json = await res.json();
         setPortalData(json);
         setRateInput(String(json.token_rate_per_1k_inr ?? 0.15));
-        setSubPriceInput(String(json.monthly_subscription_price_inr ?? 499.00));
+        setSubPriceInput(String(json.yearly_subscription_price_inr ?? 5999.00));
       } else if (res.status === 401) {
         setAuthenticated(false);
       }
@@ -205,7 +205,7 @@ export default function SuperadminPage() {
   const handleSaveSubPrice = async () => {
     const priceNum = Number(subPriceInput);
     if (isNaN(priceNum) || priceNum < 0) {
-      toast.error('Enter a valid monthly subscription price');
+      toast.error('Enter a valid yearly subscription price');
       return;
     }
     setSavingSubPrice(true);
@@ -216,7 +216,7 @@ export default function SuperadminPage() {
         body: JSON.stringify({ action: 'set_subscription_price', price: priceNum }),
       });
       if (res.ok) {
-        toast.success('Monthly subscription price updated');
+        toast.success('Yearly subscription price updated');
         void fetchPortalData();
       } else {
         toast.error('Failed to update price');
@@ -494,14 +494,14 @@ export default function SuperadminPage() {
 
         <Card className="border-border bg-card">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Monthly Sub Price</CardTitle>
+            <CardTitle className="text-xs font-medium text-muted-foreground">Yearly Sub Price</CardTitle>
             <Crown className="h-4 w-4 text-amber-400" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              ₹{portalData?.monthly_subscription_price_inr ?? '499.00'}/mo
+              ₹{portalData?.yearly_subscription_price_inr ?? '5999.00'}/year
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1">PayU gateway subscription cost</p>
+            <p className="text-[11px] text-muted-foreground mt-1">Yearly price including GST</p>
           </CardContent>
         </Card>
 
@@ -521,20 +521,20 @@ export default function SuperadminPage() {
 
       {/* Pricing & AI Rate Settings Grid */}
       <div className="grid gap-6 md:grid-cols-2">
-        {/* Monthly Subscription Pricing Card */}
+        {/* Yearly Subscription Pricing Card */}
         <Card className="border-border bg-card">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2 text-foreground">
-              <Crown className="h-4 w-4 text-amber-400" /> Monthly Subscription Pricing (PayU)
+              <Crown className="h-4 w-4 text-amber-400" /> Yearly Subscription Pricing (PayU)
             </CardTitle>
             <CardDescription className="text-xs text-muted-foreground">
-              Set the monthly fee (in ₹) for upgrading to Pro features (AI Agent & Bookings).
+              Set the yearly fee including GST (in ₹) for upgrading to Pro features (AI Agent & Bookings).
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-foreground">Monthly Fee (₹):</span>
+                <span className="text-sm font-semibold text-foreground">Yearly Fee (₹):</span>
                 <Input
                   type="number"
                   step="1"
@@ -591,7 +591,7 @@ export default function SuperadminPage() {
             <Ticket className="h-4 w-4 text-emerald-400" /> Coupon Codes & Free Access Grants
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
-            Create coupon codes to grant users 100% free access or percentage discounts on monthly subscriptions.
+            Create coupon codes to grant users 100% free access or percentage discounts on yearly subscriptions.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -606,7 +606,7 @@ export default function SuperadminPage() {
                 <Label htmlFor="coupon-code" className="text-xs">Coupon Code</Label>
                 <Input
                   id="coupon-code"
-                  placeholder="e.g. FREEVIP100"
+                  placeholder="e.g. PROMO20"
                   value={newCouponCode}
                   onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())}
                   className="uppercase font-mono border-border bg-muted"

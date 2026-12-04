@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/ai/admin-client';
 import { createPayUPaymentDetails } from '@/lib/payments/payu';
+import {
+  DEFAULT_YEARLY_PRICE_INR,
+  isRetiredCoupon,
+  yearlySubscriptionExpiry,
+} from '@/lib/payments/subscription-plan';
 
 export async function POST(request: Request) {
   try {
@@ -13,21 +18,24 @@ export async function POST(request: Request) {
 
     const db = supabaseAdmin();
 
-    // 1. Fetch current monthly subscription price
+    // 1. Fetch current yearly subscription price
     const { data: priceData } = await db
       .from('superadmin_billing_configs')
-      .select('monthly_subscription_price_inr')
+      .select('yearly_subscription_price_inr')
       .order('created_at', { ascending: true })
       .limit(1)
       .maybeSingle();
 
-    const basePrice = Number(priceData?.monthly_subscription_price_inr ?? 499.00);
+    const basePrice = Number(priceData?.yearly_subscription_price_inr ?? DEFAULT_YEARLY_PRICE_INR);
     let finalPrice = basePrice;
     let appliedCoupon: any = null;
 
     // 2. Validate Coupon Code if provided
     if (coupon_code) {
       const codeClean = String(coupon_code).trim().toUpperCase();
+      if (isRetiredCoupon(codeClean)) {
+        return NextResponse.json({ error: 'This coupon is no longer active' }, { status: 400 });
+      }
       const { data: coupon } = await db
         .from('coupons')
         .select('*')
@@ -48,12 +56,16 @@ export async function POST(request: Request) {
           }
         }
       }
+      if (!appliedCoupon) {
+        return NextResponse.json({ error: 'Coupon is invalid, inactive, expired, or fully used' }, { status: 400 });
+      }
     }
+
+    finalPrice = Number(finalPrice.toFixed(2));
 
     // 3. Case A: 100% Free Access (via 100% free coupon)
     if (finalPrice <= 0) {
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + 30);
+      const expiresAt = yearlySubscriptionExpiry(new Date());
 
       // Deactivate older active subscriptions
       await db
@@ -99,14 +111,14 @@ export async function POST(request: Request) {
       return NextResponse.json({
         is_free: true,
         success: true,
-        message: 'Monthly subscription activated successfully via coupon code!',
+        message: 'Yearly subscription activated successfully via coupon code!',
         subscription: sub,
       });
     }
 
     // 4. Case B: Paid Subscription via PayU
     const txnid = `SUB_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const productinfo = `SUB|${account_id}|${appliedCoupon?.code || 'NONE'}`;
+    const productinfo = `SUB|${account_id}|${appliedCoupon?.code || 'NONE'}|YEARLY`;
 
     // Fetch the account's PayU credentials so the correct env/key/salt is used
     const { data: accPayu } = await db

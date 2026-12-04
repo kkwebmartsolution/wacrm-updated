@@ -42,7 +42,7 @@ export default function BillingPage() {
   const [loading, setLoading] = useState(true);
   const [isPro, setIsPro] = useState(false);
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
-  const [monthlyPrice, setMonthlyPrice] = useState<number>(499.00);
+  const [yearlyPrice, setYearlyPrice] = useState<number>(5999.00);
   const [walletBalance, setWalletBalance] = useState<number>(0.00);
   const [accountId, setAccountId] = useState<string>('');
 
@@ -71,7 +71,7 @@ export default function BillingPage() {
         const json = await res.json();
         setIsPro(json.is_pro);
         setSubscription(json.subscription);
-        setMonthlyPrice(json.monthly_price_inr || 499.00);
+        setYearlyPrice(json.yearly_price_inr ?? 5999.00);
         if (json.account_id) {
           setAccountId(json.account_id);
           // Fetch wallet balance for account
@@ -103,7 +103,7 @@ export default function BillingPage() {
     const topupError = searchParams.get('topup_error');
 
     if (subSuccess) {
-      toast.success('🎉 Monthly subscription activated successfully!');
+      toast.success('🎉 Yearly subscription activated successfully!');
     } else if (subError) {
       toast.error('Subscription payment failed or was canceled.');
     }
@@ -262,7 +262,7 @@ export default function BillingPage() {
     }
   };
 
-  const effectivePrice = appliedCoupon ? appliedCoupon.final_price_inr : monthlyPrice;
+  const effectivePrice = appliedCoupon ? appliedCoupon.final_price_inr : yearlyPrice;
 
   if (loading) {
     return (
@@ -463,11 +463,11 @@ export default function BillingPage() {
             <CardTitle className="text-lg flex items-center justify-between text-foreground">
               <span>Pro Plan Subscription</span>
               <span className="text-2xl font-bold font-mono text-emerald-400">
-                ₹{effectivePrice.toFixed(2)}<span className="text-xs text-muted-foreground font-normal">/mo</span>
+                ₹{effectivePrice.toFixed(2)}<span className="text-xs text-muted-foreground font-normal">/year</span>
               </span>
             </CardTitle>
             <CardDescription className="text-xs text-muted-foreground">
-              Monthly recurring SaaS subscription processed securely via PayU Gateway.
+              One year of Pro access. Price includes GST. Pay securely via PayU.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -478,7 +478,7 @@ export default function BillingPage() {
               </div>
               <div className="flex items-center gap-2">
                 <Input
-                  placeholder="Enter Coupon Code (e.g. FREEVIP)"
+                  placeholder="Enter Coupon Code"
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                   className="uppercase font-mono text-xs border-border bg-muted"
@@ -507,17 +507,17 @@ export default function BillingPage() {
             {/* Price breakdown */}
             <div className="space-y-1.5 text-xs text-muted-foreground border-t border-border pt-3">
               <div className="flex justify-between">
-                <span>Monthly Base Plan</span>
-                <span>₹{monthlyPrice.toFixed(2)}</span>
+                <span>Yearly Plan (including GST)</span>
+                <span>₹{yearlyPrice.toFixed(2)}</span>
               </div>
               {appliedCoupon && (
                 <div className="flex justify-between text-emerald-400 font-semibold">
                   <span>Coupon Discount ({appliedCoupon.code})</span>
-                  <span>-₹{(monthlyPrice - effectivePrice).toFixed(2)}</span>
+                  <span>-₹{(yearlyPrice - effectivePrice).toFixed(2)}</span>
                 </div>
               )}
               <div className="flex justify-between font-bold text-sm text-foreground pt-1 border-t border-border">
-                <span>Total Payable Now</span>
+                <span>Total Payable (including GST)</span>
                 <span className="text-emerald-400">₹{effectivePrice.toFixed(2)}</span>
               </div>
             </div>
