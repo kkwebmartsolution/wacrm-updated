@@ -11,7 +11,7 @@ vi.mock('@/lib/webhooks/ssrf', () => ({
   isDeliverableUrl: vi.fn(async () => true),
 }));
 
-import { dispatchWebhookEvent, MAX_CONSECUTIVE_FAILURES } from './deliver';
+import { dispatchWebhookEvent, MAX_CONSECUTIVE_FAILURES, routeSchoolInbound } from './deliver';
 import { isDeliverableUrl } from './ssrf';
 
 interface Row {
@@ -31,6 +31,7 @@ function makeDb(rows: Row[], calls: Calls) {
     let id: string | null = null;
     const b: Record<string, unknown> = {
       select: () => b,
+      like: () => b,
       eq: (col: string, val: string) => {
         if (col === 'id') id = val;
         return b;
@@ -62,6 +63,25 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn());
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe('school routing', () => {
+  const school = { id: 'school', secret: 'test', is_active: true,
+    url: 'https://schools.kkwebmart.in/whatsapp_ai/webhook/14' };
+  it('sends once with the original sender and consumes the inbound before CRM replies', async () => {
+    const send = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal('fetch', send);
+    expect(await routeSchoolInbound(makeDb([school], emptyCalls()), 'acct', { sender_phone: '911234' })).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(send.mock.calls[0][1].body).data.sender_phone).toBe('911234');
+  });
+  it('reserves inactive school routes and leaves unrelated accounts alone', async () => {
+    const inactive = { ...school, is_active: false };
+    expect(await routeSchoolInbound(makeDb([inactive], emptyCalls()), 'acct', {})).toBe(true);
+    expect(await routeSchoolInbound(makeDb([school, school], emptyCalls()), 'acct', {})).toBe(true);
+    expect(await routeSchoolInbound(makeDb([], emptyCalls()), 'other', {})).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
 
 describe('dispatchWebhookEvent', () => {
   it('signs + POSTs (no redirect follow) and resets failure_count on success', async () => {

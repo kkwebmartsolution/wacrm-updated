@@ -8,7 +8,7 @@ import { verifyMetaWebhookSignature } from '@/lib/whatsapp/webhook-signature'
 import { runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
-import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
+import { dispatchWebhookEvent, routeSchoolInbound } from '@/lib/webhooks/deliver'
 import {
   handleTemplateWebhookChange,
   isTemplateWebhookField,
@@ -795,6 +795,19 @@ async function processMessage(
   // trigger installed in migration 003).
   await flagBroadcastReplyIfAny(accountId, contactRecord.id)
 
+  const inboundEvent = {
+    conversation_id: conversation.id,
+    contact_id: contactRecord.id,
+    whatsapp_message_id: message.id,
+    content_type: contentType,
+    text: contentText,
+  }
+  // Keep inbox history, but give the school exclusive control before any
+  // flow, booking, keyword, first-contact automation or AI can respond.
+  if (await routeSchoolInbound(supabaseAdmin(), accountId, {
+    ...inboundEvent, sender_phone: message.from,
+  })) return
+
   // ============================================================
   // Flow runner dispatch.
   //
@@ -895,13 +908,7 @@ async function processMessage(
   // when the account has no matching endpoint and never throws.
   // (conversation.created is emitted earlier, right after the thread is
   // opened.)
-  await dispatchWebhookEvent(supabaseAdmin(), accountId, 'message.received', {
-    conversation_id: conversation.id,
-    contact_id: contactRecord.id,
-    whatsapp_message_id: message.id,
-    content_type: contentType,
-    text: contentText,
-  })
+  await dispatchWebhookEvent(supabaseAdmin(), accountId, 'message.received', inboundEvent)
 }
 
 async function parseMessageContent(

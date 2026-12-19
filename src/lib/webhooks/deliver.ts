@@ -39,6 +39,35 @@ interface EndpointRow {
   secret: string;
 }
 
+// School accounts own inbound replies. An inactive endpoint still reserves
+// the channel, so a delivery outage cannot turn into a booking conversation.
+export async function routeSchoolInbound(
+  db: SupabaseClient, accountId: string, data: Record<string, unknown>,
+): Promise<boolean> {
+  const { data: rows, error } = await db.from('webhook_endpoints')
+    .select('id, url, secret, is_active')
+    .eq('account_id', accountId)
+    .like('url', 'https://schools.kkwebmart.in/whatsapp_ai/webhook/%')
+    .contains('events', ['message.received']);
+  if (error || !rows) {
+    console.error('[webhooks] cannot determine inbound routing', error?.code);
+    return true;
+  }
+  const schools = rows.filter(row =>
+    /^https:\/\/schools\.kkwebmart\.in\/whatsapp_ai\/webhook\/[1-9]\d{0,8}$/.test(row.url));
+  if (!schools.length) return false;
+  if (schools.length !== 1 || !schools[0].is_active) {
+    console.warn('[webhooks] ambiguous or inactive school endpoint', accountId);
+    return true;
+  }
+  const event = 'message.received';
+  const payload = JSON.stringify({
+    id: randomUUID(), event, occurred_at: new Date().toISOString(), account_id: accountId, data,
+  });
+  await deliverOne(db, schools[0], event, payload, Math.floor(Date.now() / 1000));
+  return true;
+}
+
 /**
  * Deliver `event` (+ `data`) to every active endpoint of `accountId`
  * subscribed to it. Never throws.
