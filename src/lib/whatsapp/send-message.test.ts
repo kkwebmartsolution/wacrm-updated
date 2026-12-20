@@ -65,6 +65,49 @@ describe('sendMessageToConversation — param validation (pre-DB)', () => {
     );
   });
 
+  it('requires text, button_label, and valid url for cta_url messages', async () => {
+    await expectSendError(
+      { ...base, messageType: 'cta_url', buttonLabel: 'Open', ctaUrl: 'https://x.test/a.pdf' },
+      400,
+      /text is required/
+    );
+    await expectSendError(
+      { ...base, messageType: 'cta_url', contentText: 'a'.repeat(1025), buttonLabel: 'Open', ctaUrl: 'https://x.test/a.pdf' },
+      400,
+      /1024-character limit/
+    );
+    await expectSendError(
+      { ...base, messageType: 'cta_url', contentText: 'Hi', ctaUrl: 'https://x.test/a.pdf' },
+      400,
+      /button_label is required/
+    );
+    await expectSendError(
+      { ...base, messageType: 'cta_url', contentText: 'Hi', buttonLabel: 'x'.repeat(21), ctaUrl: 'https://x.test/a.pdf' },
+      400,
+      /20-character limit/
+    );
+    await expectSendError(
+      { ...base, messageType: 'cta_url', contentText: 'Hi', buttonLabel: 'Open' },
+      400,
+      /url is required/
+    );
+    await expectSendError(
+      { ...base, messageType: 'cta_url', contentText: 'Hi', buttonLabel: 'Open', ctaUrl: 'javascript:alert(1)' },
+      400,
+      /http or https/
+    );
+    await expectSendError(
+      { ...base, messageType: 'cta_url', contentText: 'Hi', buttonLabel: 'Open', ctaUrl: 'https://x.test/a.pdf', headerText: 'h'.repeat(61) },
+      400,
+      /60-character limit/
+    );
+    await expectSendError(
+      { ...base, messageType: 'cta_url', contentText: 'Hi', buttonLabel: 'Open', ctaUrl: 'https://x.test/a.pdf', footerText: 'f'.repeat(61) },
+      400,
+      /60-character limit/
+    );
+  });
+
   it('requires media_url for media kinds', async () => {
     for (const kind of ['image', 'video', 'document', 'audio']) {
       await expectSendError(

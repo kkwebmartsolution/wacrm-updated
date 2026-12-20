@@ -128,8 +128,11 @@ curl -X POST https://your-crm.example.com/api/v1/messages \
   -d '{ "to": "+14155550123", "type": "text", "text": "Hi 👋" }'
 ```
 
-`type` is `text` (default), `template`, or a media kind (`image` /
-`video` / `document` / `audio`). Media needs `media_url` (and optional
+`type` is `text` (default), `template`, `cta_url`, or a media kind (`image` /
+`video` / `document` / `audio`). `cta_url` sends an interactive WhatsApp
+button card and requires `text` (max 1024 chars), `button_label` (max 20
+chars), and `url` (`http://` or `https://`), with optional `header_text` and
+`footer_text` (max 60 chars each). Media needs `media_url` (and optional
 `filename`); `text` doubles as the caption. `template` needs a
 `template` object:
 

@@ -538,6 +538,42 @@ function MessageContent({
       );
 
     case "interactive": {
+      // Outbound interactive CTA URL buttons persist a JSON array in
+      // interactive_reply_id. Render them with a clickable button link.
+      if (
+        (message.sender_type === "agent" || message.sender_type === "bot") &&
+        message.interactive_reply_id
+      ) {
+        try {
+          const parsed = JSON.parse(message.interactive_reply_id);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return (
+              <div className="flex flex-col gap-2">
+                <p className="whitespace-pre-wrap break-words text-sm">
+                  {message.content_text || "[Interactive message]"}
+                </p>
+                <div className="flex flex-col gap-1 border-t border-current/15 pt-1.5">
+                  {parsed.map((btn: { type?: string; text?: string; url?: string }, idx: number) =>
+                    btn?.type === "URL" && btn?.url ? (
+                      <a
+                        key={idx}
+                        href={btn.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-current/20 px-2.5 py-1.5 text-xs font-semibold hover:bg-black/10"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                        <span>{btn.text || "Open Link"}</span>
+                      </a>
+                    ) : null
+                  )}
+                </div>
+              </div>
+            );
+          }
+        } catch {}
+      }
+
       // Customer tapped a reply button or list row on a message the bot
       // sent. We show the tapped option's title (already in content_text,
       // set by parseMessageContent in the webhook) with a small affordance

@@ -26,6 +26,7 @@ import {
   sendTextMessage,
   sendTemplateMessage,
   sendMediaMessage,
+  sendInteractiveCtaUrl,
   type MediaKind,
 } from '@/lib/whatsapp/meta-api';
 import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption';
@@ -44,6 +45,7 @@ export const MEDIA_KINDS = ['image', 'video', 'document', 'audio'] as const;
 export const VALID_MESSAGE_TYPES = [
   'text',
   'template',
+  'cta_url',
   ...MEDIA_KINDS,
 ] as const;
 
@@ -75,6 +77,13 @@ export interface SendMessageParams {
   templateParams?: string[];
   /** Structured template params (header/body/buttons). */
   templateMessageParams?: unknown;
+  /** Interactive CTA URL button label (max 20 chars) for type=cta_url. */
+  buttonLabel?: string | null;
+  /** Interactive CTA URL target (http/https) for type=cta_url. */
+  ctaUrl?: string | null;
+  /** Optional header/footer text (max 60 chars each) for type=cta_url. */
+  headerText?: string | null;
+  footerText?: string | null;
   replyToMessageId?: string | null;
 }
 
@@ -105,8 +114,21 @@ export function validateSendMessageParams(params: {
   contentText?: string | null;
   mediaUrl?: string | null;
   templateName?: string | null;
+  buttonLabel?: string | null;
+  ctaUrl?: string | null;
+  headerText?: string | null;
+  footerText?: string | null;
 }): void {
-  const { messageType, contentText, mediaUrl, templateName } = params;
+  const {
+    messageType,
+    contentText,
+    mediaUrl,
+    templateName,
+    buttonLabel,
+    ctaUrl,
+    headerText,
+    footerText,
+  } = params;
 
   if (!messageType) {
     throw new SendMessageError('bad_request', 'message_type is required', 400);
@@ -146,6 +168,77 @@ export function validateSendMessageParams(params: {
     );
   }
 
+  if (messageType === 'cta_url') {
+    if (!contentText || !contentText.trim()) {
+      throw new SendMessageError(
+        'bad_request',
+        'text is required for cta_url messages',
+        400
+      );
+    }
+    if (contentText.length > 1024) {
+      throw new SendMessageError(
+        'bad_request',
+        'CTA body text exceeds the 1024-character limit',
+        400
+      );
+    }
+    const label = typeof buttonLabel === 'string' ? buttonLabel.trim() : '';
+    if (!label) {
+      throw new SendMessageError(
+        'bad_request',
+        'button_label is required for cta_url messages',
+        400
+      );
+    }
+    if (label.length > 20) {
+      throw new SendMessageError(
+        'bad_request',
+        'button_label exceeds the 20-character limit',
+        400
+      );
+    }
+    const targetUrl = typeof ctaUrl === 'string' ? ctaUrl.trim() : '';
+    if (!targetUrl) {
+      throw new SendMessageError(
+        'bad_request',
+        'url is required for cta_url messages',
+        400
+      );
+    }
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(targetUrl);
+    } catch {
+      throw new SendMessageError(
+        'bad_request',
+        'url must be a valid http or https URL',
+        400
+      );
+    }
+    if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+      throw new SendMessageError(
+        'bad_request',
+        'url must use http or https protocol',
+        400
+      );
+    }
+    if (typeof headerText === 'string' && headerText.length > 60) {
+      throw new SendMessageError(
+        'bad_request',
+        'header_text exceeds the 60-character limit',
+        400
+      );
+    }
+    if (typeof footerText === 'string' && footerText.length > 60) {
+      throw new SendMessageError(
+        'bad_request',
+        'footer_text exceeds the 60-character limit',
+        400
+      );
+    }
+  }
+
   // Meta caps media captions at 1024 chars (audio carries none).
   if (
     isMediaKind &&
@@ -176,6 +269,10 @@ export async function sendMessageToConversation(
     templateLanguage,
     templateParams,
     templateMessageParams,
+    buttonLabel,
+    ctaUrl,
+    headerText,
+    footerText,
     replyToMessageId,
   } = params;
 
@@ -187,7 +284,16 @@ export async function sendMessageToConversation(
     );
   }
 
-  validateSendMessageParams({ messageType, contentText, mediaUrl, templateName });
+  validateSendMessageParams({
+    messageType,
+    contentText,
+    mediaUrl,
+    templateName,
+    buttonLabel,
+    ctaUrl,
+    headerText,
+    footerText,
+  });
 
   const isMediaKind = (MEDIA_KINDS as readonly string[]).includes(messageType);
 
@@ -326,6 +432,20 @@ export async function sendMessageToConversation(
         template: templateRow ?? undefined,
         messageParams: templateMessageParams ?? undefined,
         params: templateParams || [],
+        contextMessageId,
+      });
+      return result.messageId;
+    }
+    if (messageType === 'cta_url') {
+      const result = await sendInteractiveCtaUrl({
+        phoneNumberId: config.phone_number_id,
+        accessToken,
+        to: phone,
+        bodyText: contentText!,
+        buttonLabel: buttonLabel!.trim(),
+        url: ctaUrl!.trim(),
+        headerText: headerText?.trim() || undefined,
+        footerText: footerText?.trim() || undefined,
         contextMessageId,
       });
       return result.messageId;
@@ -474,14 +594,25 @@ export async function sendMessageToConversation(
     }
   }
 
+  if (messageType === 'cta_url') {
+    finalInteractiveReplyId = JSON.stringify([
+      {
+        type: 'URL',
+        text: buttonLabel!.trim(),
+        url: ctaUrl!.trim(),
+      },
+    ]);
+  }
+
   // Persist the sent message. Field names MUST match the messages
   // schema (see 001_initial_schema.sql).
+  const storedContentType = messageType === 'cta_url' ? 'interactive' : messageType;
   const { data: messageRecord, error: msgError } = await db
     .from('messages')
     .insert({
       conversation_id: conversationId,
       sender_type: 'agent',
-      content_type: messageType,
+      content_type: storedContentType,
       content_text: finalContentText,
       media_url: finalMediaUrl,
       template_name: templateName || null,

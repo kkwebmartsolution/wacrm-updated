@@ -15,8 +15,12 @@ import { processLearningQueue } from '@/lib/ai/learning';
 // Body:
 //   {
 //     "to": "+14155550123",                 // required, E.164
-//     "type": "text",                        // text|template|image|video|document|audio (default: text)
-//     "text": "Hello!",                      // text body, or media caption
+//     "type": "text",                        // text|template|cta_url|image|video|document|audio (default: text)
+//     "text": "Hello!",                      // text body, cta_url body, or media caption
+//     "button_label": "Download PDF",        // required when type=cta_url (max 20 chars)
+//     "url": "https://…/file.pdf",           // required when type=cta_url (http/https)
+//     "header_text": "Optional header",      // optional when type=cta_url (max 60 chars)
+//     "footer_text": "Optional footer",      // optional when type=cta_url (max 60 chars)
 //     "media_url": "https://…/file.pdf",     // required for image/video/document/audio
 //     "filename": "invoice.pdf",             // optional, document filename
 //     "template": {                          // required when type=template
@@ -69,14 +73,24 @@ export async function POST(request: Request) {
     const templateParams = template.params;
     const templateMessageParams = template.messageParams;
 
+    const contentText = typeof body.text === 'string' ? body.text : null;
+    const buttonLabel = typeof body.button_label === 'string' ? body.button_label : null;
+    const ctaUrl = typeof body.url === 'string' ? body.url : null;
+    const headerText = typeof body.header_text === 'string' ? body.header_text : null;
+    const footerText = typeof body.footer_text === 'string' ? body.footer_text : null;
+
     // Validate the message shape BEFORE resolveConversationByPhone
     // finds-or-creates a contact + conversation, so a bad payload 400s
     // without leaving an orphan contact/conversation behind.
     validateSendMessageParams({
       messageType: type,
-      contentText: typeof body.text === 'string' ? body.text : null,
+      contentText,
       mediaUrl: typeof body.media_url === 'string' ? body.media_url : null,
       templateName: typeof template?.name === 'string' ? template.name : null,
+      buttonLabel,
+      ctaUrl,
+      headerText,
+      footerText,
     });
 
     // Find-or-create the conversation for this phone, then send. Both
@@ -95,7 +109,7 @@ export async function POST(request: Request) {
       {
         conversationId: resolved.conversationId,
         messageType: type,
-        contentText: typeof body.text === 'string' ? body.text : null,
+        contentText,
         mediaUrl: typeof body.media_url === 'string' ? body.media_url : null,
         filename: typeof body.filename === 'string' ? body.filename : null,
         templateName: typeof template?.name === 'string' ? template.name : null,
@@ -103,6 +117,10 @@ export async function POST(request: Request) {
           typeof template?.language === 'string' ? template.language : null,
         templateParams,
         templateMessageParams,
+        buttonLabel,
+        ctaUrl,
+        headerText,
+        footerText,
         replyToMessageId:
           typeof body.reply_to_message_id === 'string'
             ? body.reply_to_message_id
