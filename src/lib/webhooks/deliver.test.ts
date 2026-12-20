@@ -74,6 +74,14 @@ describe('school routing', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(JSON.parse(send.mock.calls[0][1].body).data.sender_phone).toBe('911234');
   });
+  it('routes shared global webhook (/webhook/0) with sender_phone', async () => {
+    const shared = { ...school, id: 'shared', url: 'https://schools.kkwebmart.in/whatsapp_ai/webhook/0' };
+    const send = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal('fetch', send);
+    expect(await routeSchoolInbound(makeDb([shared], emptyCalls()), 'acct', { sender_phone: '919876543210' })).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(send.mock.calls[0][1].body).data.sender_phone).toBe('919876543210');
+  });
   it('reserves inactive school routes and leaves unrelated accounts alone', async () => {
     const inactive = { ...school, is_active: false };
     expect(await routeSchoolInbound(makeDb([inactive], emptyCalls()), 'acct', {})).toBe(true);

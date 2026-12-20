@@ -54,7 +54,7 @@ export async function routeSchoolInbound(
     return true;
   }
   const schools = rows.filter(row =>
-    /^https:\/\/schools\.kkwebmart\.in\/whatsapp_ai\/webhook\/[1-9]\d{0,8}$/.test(row.url));
+    /^https:\/\/schools\.kkwebmart\.in\/whatsapp_ai\/webhook\/(?:0|[1-9]\d{0,8})$/.test(row.url));
   if (!schools.length) return false;
   if (schools.length !== 1 || !schools[0].is_active) {
     console.warn('[webhooks] ambiguous or inactive school endpoint', accountId);
